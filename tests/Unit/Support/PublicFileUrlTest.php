@@ -3,6 +3,8 @@
 namespace Tests\Unit\Support;
 
 use App\Support\PublicFileUrl;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -55,5 +57,35 @@ class PublicFileUrlTest extends TestCase
         $this->assertSame('posts/featured/example.jpg', PublicFileUrl::sameApplicationStoragePath($legacy));
         $this->assertSame($external, PublicFileUrl::make($external));
         $this->assertNull(PublicFileUrl::sameApplicationStoragePath($external));
+    }
+
+    public function test_responsive_sources_keep_the_original_and_only_existing_local_variants(): void
+    {
+        $disk = Storage::fake('public', ['url' => '/storage']);
+        $disk->put('media/test-hero.webp', 'original');
+        $disk->put('media/test-hero-400w.webp', 'small');
+        $path = 'https://otaghasnafgorgan.ir/storage/media/test-hero.webp';
+
+        $this->assertSame('/storage/media/test-hero-400w.webp 400w', PublicFileUrl::srcset($path));
+        $this->assertSame('/storage/media/test-hero-400w.webp 400w, /storage/media/test-hero.webp 1488w',
+            PublicFileUrl::responsiveSrcset($path, 1488));
+        $this->assertNull(PublicFileUrl::responsiveSrcset('https://example.org/storage/media/test-hero.webp', 1488));
+        $this->assertNull(PublicFileUrl::responsiveSrcset('//example.org/storage/media/test-hero.webp', 1488));
+        $this->assertNull(PublicFileUrl::responsiveSrcset('media/no-variant.webp', 640));
+        $this->assertNull(PublicFileUrl::responsiveSrcset('media/test-hero.gif'));
+    }
+
+    public function test_legacy_images_without_media_dimensions_use_the_local_header(): void
+    {
+        if (! function_exists('imagecreatetruecolor')) {
+            $this->markTestSkipped('GD is required for the image fixture.');
+        }
+
+        $disk = Storage::fake('public', ['url' => '/storage']);
+        $disk->put('media/legacy-hero.png', UploadedFile::fake()->image('legacy.png', 940, 530)->getContent());
+        $disk->put('media/legacy-hero-800w.png', 'medium');
+
+        $this->assertSame('/storage/media/legacy-hero-800w.png 800w, /storage/media/legacy-hero.png 940w',
+            PublicFileUrl::responsiveSrcset('/media-files/media/legacy-hero.png'));
     }
 }
