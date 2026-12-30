@@ -29,8 +29,7 @@ class PostController extends Controller
         $posts = Post::query()
             ->published()
             ->editorial()
-            ->with(['category', 'union', 'galleries'])
-            ->withCount('galleries')
+            ->with(['category:id,title', 'union:id,title,name', 'featuredMedia'])
             ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
                 ->where('title', 'like', "%{$search}%")
                 ->orWhere('excerpt', 'like', "%{$search}%")
@@ -67,6 +66,7 @@ class PostController extends Controller
         return view('frontend.posts.index', array_merge($viewData, [
             'unions' => GuildUnion::query()
                 ->active()
+                ->select(['id', 'title', 'name'])
                 ->where(fn ($query) => $query
                     ->whereHas('posts', $publishedNews)
                     ->when($unionId, fn ($query) => $query->orWhere(
@@ -107,12 +107,13 @@ class PostController extends Controller
         $post = Post::query()
             ->published()
             ->where('slug', $slug)
-            ->with(['category', 'union', 'author', 'galleries', 'featuredMedia', 'mediaGallery'])
+            ->with(['category:id,title', 'union:id,title,name', 'galleries', 'featuredMedia', 'mediaGallery'])
             ->withCount('galleries')
             ->firstOrFail();
 
+        // Eloquent increments the in-memory counter and the database atomically.
+        // Refreshing here would re-read the post and each of its loaded relations.
         $post->increment('views_count');
-        $post->refresh();
 
         $latestPosts = Post::query()
             ->published()
@@ -128,14 +129,14 @@ class PostController extends Controller
             ->editorial()
             ->where('published_at', '<', $post->published_at)
             ->orderByDesc('published_at')
-            ->first();
+            ->first(['id', 'title', 'slug']);
 
         $nextPost = Post::query()
             ->published()
             ->editorial()
             ->where('published_at', '>', $post->published_at)
             ->orderBy('published_at')
-            ->first();
+            ->first(['id', 'title', 'slug']);
 
         return view('frontend.posts.show', compact('post', 'latestPosts', 'previousPost', 'nextPost'));
     }

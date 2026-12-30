@@ -20,7 +20,7 @@ class MediaController extends Controller
     {
         $search = trim((string) $request->query('search', ''));
         $sort = (string) $request->query('sort', 'newest');
-        $media = Media::query()->with('uploader')
+        $media = \App\Support\ReporterMediaAccess::query($request->user())->with('uploader')
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->where('title', 'like', "%{$search}%")
                 ->orWhere('original_name', 'like', "%{$search}%")
@@ -61,7 +61,7 @@ class MediaController extends Controller
         $sort = strtolower((string) $request->query('sort', 'newest'));
         $perPage = min(max($request->integer('per_page', 24), 1), 48);
 
-        $query = Media::query()
+        $query = \App\Support\ReporterMediaAccess::query($request->user())
             ->select([
                 'id', 'file_name', 'original_name', 'path', 'mime_type', 'extension',
                 'size', 'width', 'height', 'alt_text', 'title', 'caption',

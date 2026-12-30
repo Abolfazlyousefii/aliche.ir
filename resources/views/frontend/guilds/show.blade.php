@@ -3,6 +3,9 @@
 @section('title', ($union->meta_title ?: ($union->display_title ?: 'اتحادیه صنفی')).' | اتاق اصناف مرکز استان گلستان')
 @section('meta_description', $union->meta_description ?: ($union->short_description ?: 'اطلاعات اتحادیه صنفی، مدیران، قوانین، اخبار، اطلاعیه‌ها، خدمات و راه‌های تماس'))
 @section('canonical', route('guilds.show', $union->slug))
+@if(filled($union->meta_keywords))
+@section('meta_keywords', $union->meta_keywords)
+@endif
 
 @php
     $assetImage = fn (?string $path, string $fallback = 'assets/img/asnaf-gorgan-default.jpg') => image_url($path, $fallback);
@@ -146,7 +149,8 @@
                         <article class="guild-profile-person guild-profile-person--president">
                             <div class="guild-profile-person__portrait" data-guild-profile-image-wrap>
                                 @if($union->manager_image)
-                                    <img src="{{ $assetImage($union->manager_image, '') }}" alt="تصویر {{ $union->manager_name }}" loading="eager" decoding="async" data-guild-profile-optional-image>
+                                    <img src="{{ $assetImage($union->manager_image, '') }}" alt="تصویر {{ $union->manager_name }}" loading="eager" decoding="async"
+                                         @if($imageSet = image_srcset($union->manager_image)) srcset="{{ $imageSet }}" sizes="(max-width: 767.98px) 200px, 280px" @endif data-guild-profile-optional-image>
                                 @endif
                                 <span @if($union->manager_image) hidden @endif data-guild-profile-image-fallback>تصویر ثبت نشده</span>
                             </div>
@@ -167,7 +171,8 @@
                         <article class="guild-profile-person guild-profile-person--executive">
                             @if($union->executive_image)
                                 <div class="guild-profile-person__portrait" data-guild-profile-image-wrap>
-                                    <img src="{{ $assetImage($union->executive_image, '') }}" alt="تصویر {{ $union->executive_name }}" loading="eager" decoding="async" data-guild-profile-optional-image>
+                                    <img src="{{ $assetImage($union->executive_image, '') }}" alt="تصویر {{ $union->executive_name }}" loading="eager" decoding="async"
+                                         @if($imageSet = image_srcset($union->executive_image)) srcset="{{ $imageSet }}" sizes="(max-width: 767.98px) 200px, 280px" @endif data-guild-profile-optional-image>
                                     <span hidden data-guild-profile-image-fallback>تصویر ثبت نشده</span>
                                 </div>
                             @endif
@@ -205,7 +210,8 @@
                             <article class="swiper-slide guild-profile-hero__board-member">
                                 <div class="guild-profile-hero__board-photo" data-guild-profile-image-wrap>
                                     @if($member->image)
-                                        <img src="{{ $member->image_url }}" alt="تصویر {{ $member->full_name }}" loading="lazy" decoding="async" data-guild-profile-optional-image>
+                                        <img src="{{ $member->image_url }}" alt="تصویر {{ $member->full_name }}" loading="lazy" decoding="async"
+                                             @if($imageSet = image_srcset($member->image)) srcset="{{ $imageSet }}" sizes="150px" @endif data-guild-profile-optional-image>
                                     @endif
                                     <span @if($member->image) hidden @endif data-guild-profile-image-fallback>تصویر ثبت نشده</span>
                                 </div>
@@ -324,7 +330,8 @@
                     <header class="guild-profile-section__head"><div><span>دانش صنفی</span><h2>مقاله‌ها و مطالب آموزشی</h2></div></header>
                     <div class="guild-profile-posts guild-profile-posts--compact">
                         @foreach($articles->take(6) as $article)
-                            <article class="guild-profile-post"><a href="{{ route('posts.show', $article->slug) }}"><div class="guild-profile-post__media"><img src="{{ $article->featured_image_url }}" alt="{{ $article->title }}" loading="lazy" decoding="async"></div><div class="guild-profile-post__body"><span>مقاله آموزشی</span><h3>{{ $article->title }}</h3>@if($article->summary)<p>{{ $article->summary }}</p>@endif</div></a></article>
+                            <article class="guild-profile-post"><a href="{{ route('posts.show', $article->slug) }}"><div class="guild-profile-post__media"><img src="{{ $article->featured_image_url }}" alt="{{ $article->title }}" loading="lazy" decoding="async"
+                                @if($imageSet = \App\Support\PublicFileUrl::responsiveSrcset($article->featuredMedia?->path ?: $article->featured_image, $article->featuredMedia?->width)) srcset="{{ $imageSet }}" sizes="(max-width: 767.98px) 100vw, 360px" @endif></div><div class="guild-profile-post__body"><span>مقاله آموزشی</span><h3>{{ $article->title }}</h3>@if($article->summary)<p>{{ $article->summary }}</p>@endif</div></a></article>
                         @endforeach
                     </div>
                 </section>
@@ -392,10 +399,12 @@
                     <header class="guild-profile-section__head"><div><span>رسانه‌های اتحادیه</span><h2>گالری تصاویر و ویدئوها</h2></div></header>
                     <div class="guild-profile-gallery">
                         @if($showGalleries)
-                            @foreach($union->galleries->take(6) as $gallery)<a href="{{ route('galleries.show', $gallery->slug) }}"><img src="{{ $gallery->cover_image_url }}" alt="{{ $gallery->title }}" loading="lazy" decoding="async"><span>{{ $gallery->title }}</span></a>@endforeach
+                            @foreach($union->galleries->take(6) as $gallery)<a href="{{ route('galleries.show', $gallery->slug) }}"><img src="{{ $gallery->cover_image_url }}" alt="{{ $gallery->title }}" loading="lazy" decoding="async"
+                                @if($imageSet = \App\Support\PublicFileUrl::responsiveSrcset($gallery->display_cover_path)) srcset="{{ $imageSet }}" sizes="(max-width: 767.98px) 48vw, 360px" @endif><span>{{ $gallery->title }}</span></a>@endforeach
                         @endif
                         @if($showVideos)
-                            @foreach($union->videos->take(6) as $video)<a href="{{ route('videos.show', $video->slug) }}" class="is-video"><img src="{{ $assetImage($video->cover_image) }}" alt="{{ $video->title }}" loading="lazy" decoding="async"><span>{{ $video->title }}</span></a>@endforeach
+                            @foreach($union->videos->take(6) as $video)<a href="{{ route('videos.show', $video->slug) }}" class="is-video"><img src="{{ $assetImage($video->cover_image) }}" alt="{{ $video->title }}" loading="lazy" decoding="async"
+                                @if($imageSet = \App\Support\PublicFileUrl::responsiveSrcset($video->cover_image)) srcset="{{ $imageSet }}" sizes="(max-width: 767.98px) 48vw, 360px" @endif><span>{{ $video->title }}</span></a>@endforeach
                         @endif
                     </div>
                 </section>

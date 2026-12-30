@@ -16,12 +16,13 @@ use App\Models\Video;
 use App\Support\PublicFileUrl;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class SearchController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
         $validated = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
@@ -44,6 +45,12 @@ class SearchController extends Controller
                 'videos' => ['title' => 'ویدیوها', 'items' => $this->videos($term)],
                 'galleries' => ['title' => 'گالری‌ها', 'items' => $this->galleries($term)],
             ];
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['items' => collect($results)
+                ->flatMap(fn (array $section) => $section['items'])
+                ->take(8)->values()->all()]);
         }
 
         return view('frontend.search.index', compact('query', 'results'));

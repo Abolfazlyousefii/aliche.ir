@@ -125,6 +125,11 @@ class UnionController extends Controller
     {
         $this->authorizeVisible($request, $union);
 
+        if (! $request->user()->hasRole('super-admin')) {
+            $proposal = app(\App\Services\UnionChangeService::class)->submit($request, $union, $union);
+            return redirect()->route('admin.union_changes.show', $proposal)->with('success', 'پیشنهاد شما ثبت شد و تا تأیید مدیرکل در سایت اعمال نمی‌شود.');
+        }
+
         $data = $this->unionData($request->validated(), $union);
 
         DB::transaction(function () use ($union, $data, $request): void {
@@ -159,6 +164,7 @@ class UnionController extends Controller
     public function destroy(Request $request, GuildUnion $union): RedirectResponse
     {
         $this->authorizeVisible($request, $union);
+        abort_unless($request->user()->hasRole('super-admin'), 403);
 
         $union->delete();
         $this->flushFrontendCache();
@@ -452,7 +458,7 @@ class UnionController extends Controller
 
     private function mediaItems()
     {
-        return Media::query()->images()->latest()->take(200)->get();
+        return \App\Support\ReporterMediaAccess::query(request()->user())->images()->latest()->take(200)->get();
     }
 
     private function storeImage(Request $request, string $field, string $directory): ?string

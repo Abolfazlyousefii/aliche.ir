@@ -1,6 +1,6 @@
 @extends('frontend.layouts.app')
 @section('title', $commission->title.' | کمیسیون‌ها')
-@section('meta_description', plain_text($commission->description, 160))
+@section('meta_description', plain_text(app(\App\Services\RichTextSanitizer::class)->sanitize($commission->description), 160))
 @section('frontend_variant', 'compact')
 @section('footer_links_variant', 'short')
 

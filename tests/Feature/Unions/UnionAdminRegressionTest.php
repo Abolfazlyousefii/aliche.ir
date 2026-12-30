@@ -92,8 +92,8 @@ class UnionAdminRegressionTest extends TestCase
 
     public function test_non_super_admin_is_scoped_to_assigned_union(): void
     {
-        $ownUnion = $this->union(['slug' => 'assigned-union']);
-        $otherUnion = $this->union(['slug' => 'other-union']);
+        $ownUnion = $this->union(['slug' => 'assigned-union', 'title' => 'اتحادیه مجاز آزمون', 'name' => 'اتحادیه مجاز آزمون']);
+        $otherUnion = $this->union(['slug' => 'other-union', 'title' => 'اتحادیه غیرمجاز آزمون', 'name' => 'اتحادیه غیرمجاز آزمون']);
 
         $role = Role::query()->create([
             'name' => 'union-manager-test',

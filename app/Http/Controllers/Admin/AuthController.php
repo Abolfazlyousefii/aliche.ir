@@ -22,27 +22,28 @@ class AuthController extends Controller
     public function login(Request $request): RedirectResponse
     {
         $request->merge([
-            'mobile' => PhoneNumber::normalize($request->input('mobile')),
+            'mobile' => strtolower(trim((string) $request->input('mobile'))),
         ]);
 
         $credentials = $request->validate([
-            'mobile' => ['required', 'string', 'max:30'],
+            'mobile' => ['required', 'string', 'max:64'],
             'password' => ['required', 'string'],
         ], [], [
-            'mobile' => 'شماره تماس',
+            'mobile' => 'نام کاربری یا شماره تماس',
             'password' => 'رمز عبور',
         ]);
 
         $remember = $request->boolean('remember');
-        $user = User::query()
-            ->where('is_active', true)
-            ->whereNotNull('mobile')
-            ->get()
-            ->first(fn (User $user) => PhoneNumber::normalize($user->mobile) === $credentials['mobile']);
+        $user = User::query()->where('is_active', true)->where('username', $credentials['mobile'])->first();
+        if (! $user && preg_match('/^[0-9۰-۹٠-٩+\s()\-]+$/u', $credentials['mobile'])) {
+            $mobile = PhoneNumber::normalize($credentials['mobile']);
+            $user = User::query()->where('is_active', true)->whereNotNull('mobile')->get()
+                ->first(fn (User $user) => PhoneNumber::normalize($user->mobile) === $mobile);
+        }
 
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
             throw ValidationException::withMessages([
-                'mobile' => 'شماره تماس، رمز عبور یا وضعیت حساب کاربری صحیح نیست.',
+                'mobile' => 'نام کاربری یا شماره تماس، رمز عبور یا وضعیت حساب کاربری صحیح نیست.',
             ]);
         }
 

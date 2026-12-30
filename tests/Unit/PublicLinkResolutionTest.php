@@ -12,6 +12,9 @@ class PublicLinkResolutionTest extends TestCase
     public function test_legacy_aliche_custom_url_is_normalized_to_current_app_url(): void
     {
         config(['app.url' => 'https://gorganasnaf.ir']);
+        // Bind the URL generator too; the test request otherwise remains localhost.
+        app('url')->forceRootUrl('https://gorganasnaf.ir');
+        app('url')->forceScheme('https');
 
         $resolved = app(LinkResolverService::class)->resolve(
             'custom',
@@ -57,6 +60,9 @@ class PublicLinkResolutionTest extends TestCase
     public function test_system_link_normalization_allows_http_https_and_internal_paths_only(): void
     {
         config(['app.url' => 'https://gorganasnaf.ir']);
+        // Bind the URL generator too; the test request otherwise remains localhost.
+        app('url')->forceRootUrl('https://gorganasnaf.ir');
+        app('url')->forceScheme('https');
 
         $this->assertSame('https://service.test/login', System::normalizePublicLink('https://service.test/login'));
         $this->assertSame('/internal/system', System::normalizePublicLink('/internal/system'));

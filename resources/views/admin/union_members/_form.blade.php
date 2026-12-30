@@ -118,7 +118,7 @@
 </div>
 
 <div class="mt-3 d-flex gap-2">
-    <button class="admin-primary-btn" type="submit">ذخیره عضو</button>
+    <button class="admin-primary-btn" type="submit">{{ auth()->user()->hasRole('super-admin') ? 'ذخیره عضو' : 'ثبت پیشنهاد برای تأیید مدیرکل' }}</button>
     <a class="admin-secondary-btn" href="{{ route('admin.union_members.index') }}">انصراف</a>
 </div>
 

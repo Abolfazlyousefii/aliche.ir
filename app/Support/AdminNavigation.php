@@ -43,6 +43,7 @@ final class AdminNavigation
                 'children' => [
                     ['title' => 'اتحادیه‌ها', 'route' => 'admin.unions.index', 'match' => 'admin.unions.*', 'permission' => 'unions.view'],
                     ['title' => 'اعضای اتحادیه‌ها', 'route' => 'admin.union_members.index', 'match' => 'admin.union_members.*', 'permission' => 'union_members.view'],
+                    ['title' => 'درخواست‌های تغییر اتحادیه', 'route' => 'admin.union_changes.index', 'match' => 'admin.union_changes.*', 'permission' => 'unions.view'],
                     ['title' => 'انواع اتحادیه', 'route' => 'admin.union-types.index', 'match' => 'admin.union-types.*', 'permission' => 'union_types.view'],
                     ['title' => 'دسته‌بندی اتحادیه‌ها', 'route' => 'admin.categories.index', 'params' => ['type' => 'union'], 'match' => 'admin.categories.*', 'active_type' => 'union', 'permission' => 'unions.view'],
                     ['title' => 'اعضای اتاق اصناف', 'route' => 'admin.chamber_members.index', 'match' => 'admin.chamber_members.*', 'permission' => 'chamber_members.view'],
@@ -123,9 +124,17 @@ final class AdminNavigation
         $superAdmin = $roles->contains('name', 'super-admin');
         $permissions = $roles->flatMap(fn ($role) => $role->permissions->pluck('name'))->flip();
 
-        $allowed = static fn (array $item): bool => ! isset($item['permission'])
-            || $superAdmin
-            || $permissions->has($item['permission']);
+        $reporter = $roles->contains('name', 'union-reporter');
+        $portal = $roles->contains('name', 'union-portal');
+        $allowed = static function (array $item) use ($superAdmin, $permissions, $reporter, $portal): bool {
+            if ($portal && ! $superAdmin && ! \Illuminate\Support\Str::is(ContentUnionAccess::PORTAL_ROUTES, $item['route'] ?? '')) {
+                return false;
+            }
+            if ($reporter && ! $superAdmin && ! \Illuminate\Support\Str::is(ContentUnionAccess::REPORTER_ROUTES, $item['route'] ?? '')) {
+                return false;
+            }
+            return ! isset($item['permission']) || $superAdmin || $permissions->has($item['permission']);
+        };
 
         return collect(self::groups())
             ->map(function (array $group) use ($allowed): ?array {

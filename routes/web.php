@@ -259,6 +259,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
     Route::patch('announcements/{announcement}/publish', [AdminAnnouncementController::class, 'publish'])->middleware('permission:announcements.publish')->name('announcements.publish');
     Route::patch('announcements/{announcement}/reject', [AdminAnnouncementController::class, 'reject'])->middleware('permission:announcements.approve')->name('announcements.reject');
 
+    Route::get('union-change-requests', [\App\Http\Controllers\Admin\UnionChangeController::class, 'index'])->name('union_changes.index');
+    Route::get('union-change-requests/{proposal}', [\App\Http\Controllers\Admin\UnionChangeController::class, 'show'])->name('union_changes.show');
+    Route::get('union-change-requests/{proposal}/files/{index}', [\App\Http\Controllers\Admin\UnionChangeController::class, 'file'])->whereNumber('index')->name('union_changes.file');
+    Route::patch('union-change-requests/{proposal}/approve', [\App\Http\Controllers\Admin\UnionChangeController::class, 'approve'])->name('union_changes.approve');
+    Route::patch('union-change-requests/{proposal}/reject', [\App\Http\Controllers\Admin\UnionChangeController::class, 'reject'])->name('union_changes.reject');
     Route::get('unions', [AdminUnionController::class, 'index'])->middleware('permission:unions.view')->name('unions.index');
     Route::get('unions/create', [AdminUnionController::class, 'create'])->middleware('permission:unions.create')->name('unions.create');
     Route::post('unions', [AdminUnionController::class, 'store'])->middleware('permission:unions.create')->name('unions.store');

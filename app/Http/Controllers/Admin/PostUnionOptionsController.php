@@ -14,14 +14,7 @@ class PostUnionOptionsController extends Controller
         $user = $request->user();
         abort_unless($user && $user->is_active && ($user->hasPermission('posts.create') || $user->hasPermission('posts.edit')), 403);
 
-        $query = GuildUnion::query();
-        if (! $user->hasRole('super-admin')) {
-            if ($user->union_id) {
-                $query->whereKey($user->union_id);
-            } elseif ($user->hasRole('union-expert')) {
-                $query->whereKey(0);
-            }
-        }
+        $query = \App\Support\ContentUnionAccess::unions($user);
 
         $data = $query->orderByDesc('is_active')->orderBy('title')->orderBy('name')
             ->get(['id', 'title', 'name', 'is_active'])

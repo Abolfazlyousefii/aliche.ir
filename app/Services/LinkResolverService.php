@@ -75,6 +75,12 @@ class LinkResolverService
             return '#';
         }
 
+        // Browsers ignore some control characters in executable schemes and
+        // treat backslashes as URL separators. Reject ambiguous stored links.
+        if (preg_match('/[\x00-\x20\x7f]/', $url) || str_contains($url, '\\') || str_starts_with($url, '//')) {
+            return '#';
+        }
+
         $parts = parse_url($url);
         if ($parts === false) {
             return '#';
@@ -82,6 +88,14 @@ class LinkResolverService
 
         $scheme = strtolower((string) ($parts['scheme'] ?? ''));
         $host = strtolower((string) ($parts['host'] ?? ''));
+
+        if ($scheme !== '' && ! in_array($scheme, ['http', 'https', 'tel', 'mailto'], true)) {
+            return '#';
+        }
+
+        if (in_array($scheme, ['http', 'https'], true) && ! filter_var($url, FILTER_VALIDATE_URL)) {
+            return '#';
+        }
 
         if (in_array($scheme, ['http', 'https'], true) && in_array($host, [
             'aliche.ir',

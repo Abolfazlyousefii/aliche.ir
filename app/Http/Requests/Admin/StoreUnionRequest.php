@@ -16,6 +16,7 @@ class StoreUnionRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $this->merge(['meta_keywords' => \App\Support\UnionKeywords::normalize($this->input('meta_keywords'))]);
         $slug = $this->input('slug');
         if ($slug !== null && ! filter_var($slug, FILTER_VALIDATE_URL)) {
             $this->merge(['slug' => app(SlugService::class)->make((string) $slug, '')]);

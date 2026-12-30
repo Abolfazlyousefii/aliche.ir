@@ -109,6 +109,7 @@ class UserController extends Controller
             'name' => $validated['name'],
             'email' => $validated['email'],
             'mobile' => $validated['mobile'] ?? null,
+            'username' => $validated['username'] ?? null,
             'union_id' => $validated['union_id'] ?? null,
             'is_active' => (bool) $validated['is_active'],
         ];

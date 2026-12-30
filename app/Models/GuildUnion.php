@@ -489,4 +489,13 @@ class GuildUnion extends Model
     {
         return 'slug';
     }
+
+    public function resolveRouteBinding($value, $field = null)
+    {
+        $match = parent::resolveRouteBinding($value, $field);
+        if ($match || $field !== null || ! request()->is('admin/unions/*') || ! ctype_digit((string) $value)) {
+            return $match;
+        }
+        return $this->newQuery()->find($value);
+    }
 }

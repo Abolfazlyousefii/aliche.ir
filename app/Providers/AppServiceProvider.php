@@ -39,6 +39,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if (! $this->app->environment('testing')) {
+            \App\Services\PublishedImageIndex::register($this->app);
+        }
+
         /*
          * Production is HTTPS-only. This is a second safety net for hosts/CDNs
          * where the origin connection is HTTP even though visitors use HTTPS.

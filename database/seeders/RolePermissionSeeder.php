@@ -83,6 +83,8 @@ class RolePermissionSeeder extends Seeder
         );
         $unionExpert->permissions()->sync($permissionIds->only($unionExpertPermissions)->values()->all());
 
+        $this->call(UnionReporterSeeder::class);
+
         if (app()->environment(['local', 'testing'])) {
             $adminUser = User::updateOrCreate(
                 ['email' => env('SEED_ADMIN_EMAIL', 'admin@asnaf-gorgan.ir')],

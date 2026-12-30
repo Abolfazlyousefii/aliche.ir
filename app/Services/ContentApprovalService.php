@@ -14,6 +14,7 @@ use App\Models\System as SystemModel;
 use App\Models\TourismPlace;
 use App\Models\User;
 use App\Models\Video;
+use App\Support\ContentUnionAccess;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -186,11 +187,21 @@ class ContentApprovalService
     {
         $permissions = is_array($permissions) ? $permissions : array_filter([$permissions]);
 
-        if ($user && $permissions !== [] && $user->hasAnyPermission($permissions)) {
-            return self::STATUSES;
+        $allowed = self::LIMITED_STATUSES;
+
+        foreach ($permissions as $permission) {
+            if (! $user?->hasPermission($permission)) {
+                continue;
+            }
+
+            if (str_ends_with($permission, '.approve')) {
+                $allowed = array_merge($allowed, ['approved', 'rejected']);
+            } elseif (str_ends_with($permission, '.publish')) {
+                $allowed = array_merge($allowed, ['published', 'archived']);
+            }
         }
 
-        return self::LIMITED_STATUSES;
+        return array_values(array_intersect(self::STATUSES, $allowed));
     }
 
     public function registerPendingNotificationListeners(): void
@@ -275,6 +286,7 @@ class ContentApprovalService
 
     public function approve(Model $model, User $user): Model
     {
+        ContentUnionAccess::authorize($model, $user);
         return $this->updateStatus($model, [
             'status' => 'approved',
             'approved_by' => $user->id,
@@ -284,6 +296,7 @@ class ContentApprovalService
 
     public function reject(Model $model, User $user, string $reason): Model
     {
+        ContentUnionAccess::authorize($model, $user);
         return $this->updateStatus($model, [
             'status' => 'rejected',
             'approved_by' => $user->id,
@@ -293,6 +306,10 @@ class ContentApprovalService
 
     public function publish(Model $model, User $user): Model
     {
+        ContentUnionAccess::authorize($model, $user);
+        if ($model instanceof Post && $model->revision_of_id) {
+            return app(PostRevisionService::class)->publish($model, $user);
+        }
         $attributes = [
             'status' => 'published',
             'approved_by' => $user->id,
@@ -313,6 +330,7 @@ class ContentApprovalService
 
     public function archive(Model $model, User $user): Model
     {
+        ContentUnionAccess::authorize($model, $user);
         return $this->updateStatus($model, ['status' => 'archived']);
     }
 
@@ -343,7 +361,11 @@ class ContentApprovalService
             }
             /** @var class-string<Model> $model */
             $model = $definition['model'];
-            $query = $model::query()->where('status', 'pending')->latest();
+            $query = ContentUnionAccess::query($model, $viewer)->where('status', 'pending')->latest();
+
+            if ($type === 'posts') {
+                $query->with(['union', 'author']);
+            }
 
             if ($type === 'commission_sessions') {
                 $query->with('commission');

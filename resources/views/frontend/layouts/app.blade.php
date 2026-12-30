@@ -6,7 +6,17 @@
 @php
     $settings = app(\App\Services\SettingService::class);
     $siteTitle = $settings->get('site.site_title', 'اتاق اصناف مرکز استان گلستان');
-    $favicon = $settings->get('site.site_favicon') ? image_url($settings->get('site.site_favicon'), '') : null;
+    $iconSource = (string) $settings->get('site.site_favicon', '');
+    $favicon = $iconSource !== '' ? image_url($iconSource, '') : null;
+    if ($favicon) {
+        // A newly selected icon must never be shadowed by a previous optimized copy.
+        $iconPath = \App\Support\PublicFileUrl::normalizeStoragePath($iconSource);
+        $iconAsset = 'assets/brand/site-'.substr(hash('sha256', $iconPath), 0, 20).'.png';
+        if ($iconPath !== '' && is_file(public_path($iconAsset))) {
+            $favicon = asset($iconAsset);
+        }
+    }
+    $needsSwiper = request()->routeIs('home', 'guilds.show');
 @endphp
 <title>@yield('title', $siteTitle)</title>
 <meta content="@yield('meta_description', 'اتاق اصناف مرکز استان گلستان')" name="description"/>

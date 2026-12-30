@@ -7,7 +7,7 @@ use Illuminate\Support\Str;
 
 class PublicFileUrl
 {
-    private const APPLICATION_MEDIA_HOSTS = ['aliche.ir', 'gorganasnaf.ir'];
+    private const APPLICATION_MEDIA_HOSTS = ['aliche.ir', 'gorganasnaf.ir', 'otaghasnafgorgan.ir'];
 
     private static array $existenceCache = [];
 
@@ -37,8 +37,14 @@ class PublicFileUrl
 
     public static function srcset(?string $path): ?string
     {
-        $path = self::normalizeStoragePath((string) $path);
-        if ($path === '' || strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'gif') {
+        $path = trim((string) $path);
+        if (Str::startsWith($path, ['http://', 'https://', '//'])) {
+            $path = self::localMediaPathFromUrl($path) ?? '';
+        } else {
+            $path = self::normalizeStoragePath($path);
+        }
+
+        if (! preg_match('/\.(?:jpe?g|png|webp|avif)$/i', $path) || preg_match('/[\x00-\x20,]/', $path)) {
             return null;
         }
 
@@ -54,6 +60,40 @@ class PublicFileUrl
         }
 
         return $items === [] ? null : implode(', ', $items);
+    }
+
+    /** Keep the full-size image available to wide or high-density screens. */
+    public static function responsiveSrcset(?string $path, ?int $originalWidth = null): ?string
+    {
+        $variants = self::srcset($path);
+        if ($variants === null) {
+            return null;
+        }
+
+        $path = self::normalizeStoragePath((string) $path);
+        if (! $originalWidth) {
+            // Legacy images lack Media metadata. Only read their local header once per request.
+            $key = 'media.original-width.'.$path;
+            $attributes = request()->attributes;
+            if (! $attributes->has($key)) {
+                $width = 0;
+                foreach (self::storageRoots() as $root) {
+                    $file = rtrim($root, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.$path;
+                    if (is_file($file)) {
+                        $width = (int) (@getimagesize($file)[0] ?? 0);
+                        break;
+                    }
+                }
+                $attributes->set($key, $width);
+            }
+            $originalWidth = (int) $attributes->get($key);
+        }
+
+        if ($originalWidth < 1 || str_contains($variants.',', ' '.$originalWidth.'w,') || ! self::exists($path)) {
+            return $variants;
+        }
+
+        return $variants.', '.self::publicStorageUrl($path).' '.$originalWidth.'w';
     }
 
     public static function exists(string $path): bool

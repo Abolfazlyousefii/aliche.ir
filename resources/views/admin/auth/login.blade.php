@@ -27,8 +27,8 @@
             <form class="admin-form" action="{{ route('login') }}" method="POST" novalidate>
                 @csrf
                 <div>
-                    <label class="form-label" for="mobile">شماره تماس مدیر</label>
-                    <input class="form-control @error('mobile') is-invalid @enderror" dir="ltr" id="mobile" name="mobile" type="tel" value="{{ old('mobile') }}" autocomplete="tel" inputmode="tel" placeholder="09110000000" required autofocus>
+                    <label class="form-label" for="mobile">نام کاربری یا شماره تماس</label>
+                    <input class="form-control @error('mobile') is-invalid @enderror" dir="ltr" id="mobile" name="mobile" type="text" value="{{ old('mobile') }}" autocomplete="username" inputmode="text" placeholder="نام کاربری دریافتی" required autofocus>
                     @error('mobile')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                 </div>
 

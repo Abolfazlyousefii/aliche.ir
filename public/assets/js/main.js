@@ -9,6 +9,13 @@
   const setFallbackImage = (image) => {
     if (!image || image.dataset.fallbackApplied === 'true') return;
 
+    if (image.hasAttribute('srcset')) {
+      const retryOriginal = image.getAttribute('src') && image.currentSrc !== image.src;
+      image.removeAttribute('srcset');
+      image.removeAttribute('sizes');
+      if (retryOriginal) return;
+    }
+
     image.dataset.fallbackApplied = 'true';
     image.src = fallbackImageUrl;
   };

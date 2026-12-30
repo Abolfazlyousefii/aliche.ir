@@ -70,7 +70,7 @@
 <div class="footer-col footer-brand-col">
 <div class="footer-brand-identity">
     <span class="footer-logo-frame">
-        <img alt="{{ $siteTitle }}" src="{{ $logo }}" loading="lazy" decoding="async" width="84" height="84" onerror="this.onerror=null;this.src='{{ asset('assets/img/asnaf-seal.svg') }}';"/>
+        <img alt="{{ $siteTitle }}" src="{{ $logo }}" @if($logoSet = image_srcset($logo)) srcset="{{ $logoSet }}" sizes="84px" @endif loading="lazy" decoding="async" width="84" height="84" onerror="this.onerror=null;this.removeAttribute('srcset');this.src='{{ asset('assets/img/asnaf-seal.svg') }}';"/>
     </span>
     <div class="footer-brand-copy">
         <h3>{{ $siteTitle }}</h3>

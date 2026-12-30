@@ -159,6 +159,11 @@ class Post extends Model
         return $this->belongsTo(GuildUnion::class, 'union_id');
     }
 
+    public function revisionOf(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'revision_of_id');
+    }
+
     public function galleries(): HasMany
     {
         return $this->hasMany(PostGallery::class)->orderBy('sort_order')->orderBy('id');

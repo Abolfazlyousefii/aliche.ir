@@ -17,6 +17,7 @@
             ?: $settings->get('header.header_logo'),
         'assets/img/asnaf-seal.svg'
     );
+    $logoSet = image_srcset($logo);
     $phone = $settings->get('site.phone', '01732152912');
     $phoneAscii = strtr((string) $phone, [
         '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
@@ -37,7 +38,7 @@
 <div class="header-top site-container">
 <a class="brand-note" href="{{ route('home') }}" aria-label="{{ $siteTitle }}">
 <span class="brand-note-media">
-<img alt="{{ $siteTitle }}" class="header-logo-simple" src="{{ $logo }}" loading="eager" decoding="async" onerror="this.onerror=null;this.src='{{ asset('assets/img/asnaf-seal.svg') }}';"/>
+<img alt="{{ $siteTitle }}" class="header-logo-simple" src="{{ $logo }}" @if($logoSet) srcset="{{ $logoSet }}" sizes="84px" @endif loading="eager" decoding="async" onerror="this.onerror=null;this.removeAttribute('srcset');this.src='{{ asset('assets/img/asnaf-seal.svg') }}';"/>
 </span>
 <span class="brand-note-copy">
 <span>{{ $todayLabel }}</span>
@@ -77,7 +78,7 @@
 <div aria-hidden="true" class="collapse navbar-collapse" id="mainNav" tabindex="-1">
 <div class="mobile-drawer-header">
 <a class="mobile-drawer-brand" href="{{ route('home') }}">
-<img alt="{{ $siteTitle }}" src="{{ $logo }}" loading="eager" decoding="async" onerror="this.onerror=null;this.src='{{ asset('assets/img/asnaf-seal.svg') }}';"/>
+<img alt="{{ $siteTitle }}" src="{{ $logo }}" @if($logoSet) srcset="{{ $logoSet }}" sizes="84px" @endif loading="eager" decoding="async" onerror="this.onerror=null;this.removeAttribute('srcset');this.src='{{ asset('assets/img/asnaf-seal.svg') }}';"/>
 <span>{{ $siteTitle }}</span>
 </a>
 <button aria-label="بستن منو" class="mobile-drawer-close mobile-icon-button" type="button">
@@ -142,7 +143,7 @@
 <form action="{{ route('search') }}" method="GET" class="header-search-form" role="search">
 <label class="header-search-label" for="siteSearchInput">جستجو در سایت</label>
 <div class="header-search-field">
-<input id="siteSearchInput" name="q" value="{{ request('q') }}" placeholder="عبارت مورد نظر را وارد کنید؛ مثل اتحادیه، پروانه کسب، آموزش..." type="search"/>
+<input id="siteSearchInput" name="q" value="{{ request('q') }}" placeholder="عبارت مورد نظر را وارد کنید؛ مثل اتحادیه، پروانه کسب، آموزش..." type="search" minlength="2" maxlength="100" autocomplete="off"/>
 <button type="submit">جستجو</button>
 </div>
 <div aria-live="polite" class="header-search-results"></div>

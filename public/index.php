@@ -10,6 +10,14 @@ if (file_exists($maintenance = __DIR__.'/../storage/framework/maintenance.php'))
     require $maintenance;
 }
 
+// An allowlisted, already-published image can be served without opening a session.
+if (str_starts_with($_SERVER['REQUEST_URI'] ?? '', '/storage/')) {
+    require_once __DIR__.'/../app/Support/PublicImageCache.php';
+    if (\App\Support\PublicImageCache::serve()) {
+        return;
+    }
+}
+
 // Register the Composer autoloader...
 require __DIR__.'/../vendor/autoload.php';
 

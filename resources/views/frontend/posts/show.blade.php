@@ -59,7 +59,11 @@
             </header>
 
             <div class="post-hero-media">
-                <img alt="{{ $post->featuredMedia?->alt_text ?: $post->title }}" class="post-featured-img" src="{{ $post->featured_image_url }}" loading="eager" fetchpriority="high" decoding="async" @if($post->featuredMedia?->srcset) srcset="{{ $post->featuredMedia->srcset }}" sizes="(max-width: 768px) 100vw, 900px" @endif @if($post->featuredMedia?->width && $post->featuredMedia?->height) width="{{ $post->featuredMedia->width }}" height="{{ $post->featuredMedia->height }}" @endif/>
+                <img alt="{{ $post->featuredMedia?->alt_text ?: $post->title }}" class="post-featured-img" src="{{ $post->featured_image_url }}" loading="eager" fetchpriority="high" decoding="async"
+                     @if($imageSet = \App\Support\PublicFileUrl::responsiveSrcset($post->featuredMedia?->path ?: $post->featured_image, $post->featuredMedia?->width))
+                         srcset="{{ $imageSet }}" sizes="(max-width: 991.98px) 100vw, 770px"
+                     @endif
+                     @if($post->featuredMedia?->width && $post->featuredMedia?->height) width="{{ $post->featuredMedia->width }}" height="{{ $post->featuredMedia->height }}" @endif/>
             </div>
 
             <div class="single-post-body">

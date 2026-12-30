@@ -303,7 +303,7 @@
         <div class="col-md-4"><label class="form-label" for="sort_order">ترتیب نمایش</label><input class="form-control" id="sort_order" name="sort_order" type="number" min="0" value="{{ old('sort_order', $union?->sort_order ?? 0) }}"></div>
         <div class="col-md-4"><label class="form-label" for="meta_title">عنوان متا (سئو و تب مرورگر)</label><input class="form-control" id="meta_title" name="meta_title" value="{{ old('meta_title', $union?->meta_title) }}" aria-describedby="unionSeoTitleHelp"><small class="text-muted" id="unionSeoTitleHelp">تغییر این فیلد نام نمایشی را عوض نمی‌کند؛ برای تغییر نام، «عنوان اتحادیه» در بخش هویت اتحادیه را ویرایش کنید.</small></div>
         <div class="col-md-6"><label class="form-label" for="meta_description">توضیحات متا</label><input class="form-control" id="meta_description" name="meta_description" value="{{ old('meta_description', $union?->meta_description) }}"></div>
-        <div class="col-md-6"><label class="form-label" for="meta_keywords">کلیدواژه‌های متا</label><input class="form-control" id="meta_keywords" name="meta_keywords" value="{{ old('meta_keywords', $union?->meta_keywords) }}"></div>
+        <div class="col-md-6"><label class="form-label" for="meta_keywords">کلیدواژه‌های متا</label><textarea class="form-control" id="meta_keywords" name="meta_keywords" rows="3" maxlength="500" aria-describedby="unionKeywordsHelp" placeholder="گرگان، اصناف، اتحادیه">{{ old('meta_keywords', $union?->meta_keywords) }}</textarea><small id="unionKeywordsHelp" class="text-muted">چند عبارت را با ویرگول فارسی یا انگلیسی، یا هر عبارت در یک خط وارد کنید. مجموعاً حداکثر ۵۰۰ نویسه.</small></div>
     </div>
 </div>
 </section>
@@ -314,7 +314,7 @@
     </div>
     <div class="admin-workspace-savebar__actions">
         <a class="admin-secondary-btn" href="{{ route('admin.unions.index') }}">انصراف</a>
-        <button class="admin-primary-btn" type="submit" data-admin-workspace-submit>ذخیره اتحادیه</button>
+        <button class="admin-primary-btn" type="submit" data-admin-workspace-submit>{{ auth()->user()->hasRole('super-admin') ? 'ذخیره اتحادیه' : 'ثبت پیشنهاد برای تأیید مدیرکل' }}</button>
     </div>
 </div>
 </div>

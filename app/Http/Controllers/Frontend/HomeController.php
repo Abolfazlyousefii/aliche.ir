@@ -7,25 +7,18 @@ use App\Models\Announcement;
 use App\Models\Category;
 use App\Models\ChamberMember;
 use App\Models\Commission;
-use App\Models\CongratulationMessage;
 use App\Models\ElectronicService;
 use App\Models\Gallery;
 use App\Models\GuildUnion;
 use App\Models\HomeSection;
-use App\Models\OrgLink;
 use App\Models\Post;
-use App\Models\Price;
 use App\Models\System;
 use App\Models\TourismPlace;
-use App\Models\UnionType;
 use App\Models\Video;
 use App\Services\AdvertisementService;
-use App\Services\DailyNewsService;
 use App\Services\MenuService;
-use App\Services\SettingService;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class HomeController extends Controller
@@ -45,7 +38,7 @@ class HomeController extends Controller
         ]);
     }
 
-    public function index(AdvertisementService $advertisementService, MenuService $menus, SettingService $settings, DailyNewsService $dailyNewsService): View
+    public function index(AdvertisementService $advertisementService, MenuService $menus): View
     {
         // Keep the visibility of all saved sections, not just active ones.
         // A missing legacy section defaults to visible for compatibility.
@@ -58,82 +51,36 @@ class HomeController extends Controller
 
         $latestPosts = $this->latestPosts();
 
-        $importantPosts = Post::query()
-            ->published()
-            ->editorial()
-            ->where('homepage_position', 'featured')
-            ->with(['category', 'union', 'galleries'])
-            ->withCount('galleries')
-            ->orderBy('sort_order')
-            ->latest('published_at')
-            ->take($this->sectionLimit($sections, 'important_news', 6))
-            ->get();
-
-        $importantNewsPosts = Post::query()
-            ->published()
-            ->editorial()
-            ->where('is_important', true)
-            ->with(['category', 'union', 'featuredMedia'])
-            ->latest('published_at')
-            ->latest('id')
-            ->take(7)
-            ->get();
-
-        if ($importantNewsPosts->isEmpty()) {
-            $importantNewsPosts = Post::query()
+        // The slider and first news page use the same six published posts.
+        // Exclude all six from the side stories even though only five are shown.
+        $heroPosts = $latestPosts->onFirstPage()
+            ? $latestPosts->getCollection()
+            : Post::query()
                 ->published()
                 ->editorial()
-                ->with(['category', 'union', 'featuredMedia'])
+                ->with(['category:id,title', 'featuredMedia'])
                 ->latest('published_at')
                 ->latest('id')
-                ->take(7)
+                ->take(6)
                 ->get();
-        }
-
-        // The main homepage slider always shows the five most recently published news items.
-        // It intentionally does not depend on the optional homepage_position flag.
-        $heroPosts = Post::query()
-            ->published()
-            ->editorial()
-            ->with(['category', 'union', 'galleries', 'featuredMedia'])
-            ->withCount('galleries')
-            ->latest('published_at')
-            ->latest('id')
-            ->take(6)
-            ->get();
 
         // Keep the hero usable in legacy databases where old posts may not have a news type.
         if ($heroPosts->isEmpty()) {
             $heroPosts = Post::query()
                 ->published()
-                ->with(['category', 'union', 'galleries', 'featuredMedia'])
-                ->withCount('galleries')
+                ->with(['category:id,title', 'featuredMedia'])
                 ->latest('published_at')
                 ->latest('id')
                 ->take(5)
                 ->get();
         }
 
-        $dailySelectedDate = $dailyNewsService->selectedDate(request()->query('date'));
-        if ($dailySelectedDate->isFuture()) {
-            $dailySelectedDate = now()->startOfDay();
-        }
-        $dailyLimit = $this->sectionLimit($sections, 'daily_news', 10);
-        $dailyPosts = $dailyNewsService->home($dailySelectedDate, $dailyLimit);
-        $dailyNewsCount = $dailyNewsService->count($dailySelectedDate);
-        $dailyDateLabel = $dailyNewsService->label($dailySelectedDate);
-        $dailyDateParam = $dailyNewsService->jalaliParam($dailySelectedDate);
-        $dailyPreviousDateParam = $dailyNewsService->jalaliParam($dailySelectedDate->copy()->subDay());
-        $dailyNextDateParam = $dailyNewsService->jalaliParam($dailySelectedDate->copy()->addDay());
-        $dailyIsToday = $dailySelectedDate->isSameDay(now());
-
         $sidePosts = Post::query()
             ->published()
             ->editorial()
             ->where('homepage_position', 'featured')
             ->whereNotIn('id', $heroPosts->pluck('id'))
-            ->with(['category', 'union', 'galleries', 'featuredMedia'])
-            ->withCount('galleries')
+            ->with('featuredMedia')
             ->latest('published_at')
             ->latest('id')
             ->take(2)
@@ -144,7 +91,7 @@ class HomeController extends Controller
                 ->published()
                 ->editorial()
                 ->whereNotIn('id', $heroPosts->pluck('id'))
-                ->with(['category', 'union', 'featuredMedia'])
+                ->with('featuredMedia')
                 ->latest('published_at')
                 ->latest('id')
                 ->take(2)
@@ -154,7 +101,7 @@ class HomeController extends Controller
         $announcements = Announcement::query()
             ->published()
             ->shownOnHome()
-            ->with(['category', 'union'])
+            ->with('category:id,title')
             ->orderBy('sort_order')
             ->latest('published_at')
             ->take($this->sectionLimit($sections, 'announcements', 5))
@@ -163,7 +110,7 @@ class HomeController extends Controller
         if ($announcements->isEmpty()) {
             $announcements = Announcement::query()
                 ->published()
-                ->with(['category', 'union'])
+                ->with('category:id,title')
                 ->orderBy('sort_order')
                 ->latest('published_at')
                 ->take($this->sectionLimit($sections, 'announcements', 5))
@@ -214,7 +161,6 @@ class HomeController extends Controller
 
         $electronicServices = ElectronicService::query()
             ->published()
-            ->with('category')
             ->orderBy('sort_order')
             ->latest('published_at')
             ->take($this->sectionLimit($sections, 'electronic_services', 6))
@@ -222,49 +168,37 @@ class HomeController extends Controller
 
         $systems = System::query()
             ->published()
-            ->with('category')
             ->orderBy('sort_order')
             ->latest('published_at')
             ->take($this->sectionLimit($sections, 'systems', 6))
             ->get();
 
-        $galleries = Gallery::query()
+        $latestGalleries = Gallery::query()
             ->published()
             ->forHome()
-            ->with([
-                'union',
-                'images:id,gallery_id,image,sort_order',
-            ])
-            ->withCount('images')
+            ->with('images:id,gallery_id,image,sort_order')
             ->orderBy('sort_order')
             ->latest('published_at')
-            ->take($this->sectionLimit($sections, 'galleries', 8))
+            ->take(min(8, $this->sectionLimit($sections, 'galleries', 8)))
             ->get();
-        $latestGalleries = $galleries;
 
         $latestVideos = Video::query()
             ->published()
-            ->with('union')
             ->orderBy('sort_order')
             ->latest('published_at')
-            ->take($this->sectionLimit($sections, 'videos', 5))
+            ->take(min(5, $this->sectionLimit($sections, 'videos', 5)))
             ->get();
 
         $tourismLimit = $this->sectionLimit($sections, 'tourism', 4);
         $tourismCategories = $this->tourismCategories();
         $tourismPanels = $this->tourismPanelsByCategory($tourismCategories, $tourismLimit);
-        $tourismPlaces = $tourismPanels->flatMap(fn (array $panel) => $panel['items'])->values();
-        $tourismNature = $tourismPanels->first()['items'] ?? collect();
-        $tourismHistoric = $tourismPanels->skip(1)->first()['items'] ?? collect();
-        $tourismShop = $tourismPanels->skip(2)->first()['items'] ?? collect();
 
         $commissions = Commission::query()
             ->published()
             ->with(['activeTasks'])
-            ->withCount(['publishedSessions as sessions_count'])
             ->orderBy('sort_order')
             ->latest('published_at')
-            ->take($this->sectionLimit($sections, 'commissions', 8))
+            ->take(min(8, $this->sectionLimit($sections, 'commissions', 8)))
             ->get();
 
         $chamberMembers = ChamberMember::query()
@@ -275,60 +209,32 @@ class HomeController extends Controller
             ->take(6)
             ->get();
 
-        $congratulationMessages = CongratulationMessage::where('is_active', true)
-            ->with('union')
-            ->where('status', 'published')
-            ->where('show_on_home', true)
-            ->latest('published_at')
-            ->take($this->sectionLimit($sections, 'congratulation_messages', 6))
-            ->get();
-
-        $orgLinks = OrgLink::query()
-            ->active()
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get();
-
         $advertisementPosition = (string) (data_get($sections->firstWhere('key', 'advertisements')?->settings, 'position') ?: 'home_top');
         $sidebarAdvertisements = $advertisementService->getByPosition($advertisementPosition, 4);
-        $bannerAdvertisements = $advertisementService->getByPosition('home_middle', 4);
-
-        if ($sidebarAdvertisements->isEmpty()) {
-            $sidebarAdvertisements = $advertisementService->getDisplayable(4);
-        }
+        $bannerAdvertisements = $advertisementPosition === 'home_middle'
+            ? $sidebarAdvertisements
+            : $advertisementService->getByPosition('home_middle', 4);
 
         if ($bannerAdvertisements->isEmpty()) {
-            $bannerAdvertisements = $advertisementService->getByPosition('home_top', 4);
+            $bannerAdvertisements = $advertisementPosition === 'home_top'
+                ? $sidebarAdvertisements
+                : $advertisementService->getByPosition('home_top', 4);
         }
 
-        if ($bannerAdvertisements->isEmpty()) {
-            $bannerAdvertisements = $advertisementService->getDisplayable(4);
+        if ($sidebarAdvertisements->isEmpty() || $bannerAdvertisements->isEmpty()) {
+            $fallback = $advertisementService->getDisplayable(4);
+            $sidebarAdvertisements = $sidebarAdvertisements->isEmpty() ? $fallback : $sidebarAdvertisements;
+            $bannerAdvertisements = $bannerAdvertisements->isEmpty() ? $fallback : $bannerAdvertisements;
         }
 
         $quickMenuItems = $menus->items('quick');
-        $quickMenu = $quickMenuItems;
-        $mainMenu = $menus->items('main');
-        $footerMenu = $menus->items('footer');
-        $priceItems = $this->priceItems($settings);
-        $siteSettings = $settings->all();
         $homeSections = $sections;
-        $videos = $latestVideos;
         $homeAdvertisements = $bannerAdvertisements;
-        $advertisements = $bannerAdvertisements;
 
         return view('frontend.home', compact(
             'sectionVisibility',
             'sections',
-            'importantPosts',
-            'importantNewsPosts',
             'latestPosts',
-            'dailyPosts',
-            'dailyNewsCount',
-            'dailyDateLabel',
-            'dailyDateParam',
-            'dailyPreviousDateParam',
-            'dailyNextDateParam',
-            'dailyIsToday',
             'heroPosts',
             'sidePosts',
             'importantAnnouncements',
@@ -336,32 +242,17 @@ class HomeController extends Controller
             'featuredUnionNews',
             'homeUnions',
             'electronicServices',
-            'galleries',
             'latestGalleries',
             'latestVideos',
-            'videos',
-            'tourismPlaces',
-            'tourismCategories',
             'tourismPanels',
-            'tourismNature',
-            'tourismHistoric',
-            'tourismShop',
             'systems',
             'commissions',
-            'congratulationMessages',
             'chamberMembers',
-            'orgLinks',
             'homeAdvertisements',
             'sidebarAdvertisements',
             'bannerAdvertisements',
-            'advertisements',
             'quickMenuItems',
-            'quickMenu',
-            'mainMenu',
-            'footerMenu',
-            'siteSettings',
             'homeSections',
-            'priceItems'
         ));
     }
 
@@ -370,36 +261,11 @@ class HomeController extends Controller
         return Post::query()
             ->published()
             ->editorial()
-            ->with(['category', 'union', 'featuredMedia'])
+            ->with(['category:id,title', 'featuredMedia'])
             ->orderByDesc('published_at')
             ->orderByDesc('id')
             ->paginate(6, ['*'], 'news_page')
             ->withQueryString();
-    }
-
-    private function unionsByType(string $type): Collection
-    {
-        return GuildUnion::query()
-            ->active()
-            ->with(['unionType', 'latestPublishedNews.featuredMedia'])
-            ->where('union_type', $type)
-            ->orderBy('title')
-            ->take(10)
-            ->get();
-    }
-
-    private function unionsByTypeDefinition(UnionType $type, int $limit): Collection
-    {
-        return GuildUnion::query()
-            ->active()
-            ->with(['unionType', 'latestPublishedNews.featuredMedia'])
-            ->where(fn ($query) => $query
-                ->where('union_type_id', $type->id)
-                ->orWhere('union_type', $type->slug))
-            ->orderBy('sort_order')
-            ->orderBy('title')
-            ->take($limit)
-            ->get();
     }
 
     private function tourismCategories(): Collection
@@ -434,11 +300,14 @@ class HomeController extends Controller
                                     ->where('tourism_type', $legacyType));
                             }
                         })
-                        ->with('category')
                         ->orderBy('sort_order')
                         ->latest('published_at')
                         ->take($limit)
-                        ->get(),
+                        ->get()
+                        ->each(fn (TourismPlace $place) => $place->setRelation(
+                            'category',
+                            (int) $place->category_id === (int) $category->id ? $category : null
+                        )),
                 ],
             ];
         })->filter(fn (array $panel) => $panel['items']->isNotEmpty());
@@ -459,40 +328,6 @@ class HomeController extends Controller
                     ->get(),
             ],
         ])->filter(fn (array $panel) => $panel['items']->isNotEmpty());
-    }
-
-    private function priceItems(SettingService $settings): Collection
-    {
-        $prices = Price::query()
-            ->active()
-            ->whereIn('type', ['gold', 'coin', 'silver', 'currency'])
-            ->orderBy('sort_order')
-            ->latest('published_at')
-            ->take(4)
-            ->get()
-            ->map(fn (Price $price) => [
-                'label' => $price->title,
-                'value' => filled($price->amount) ? number_format((float) $price->amount) : '—',
-                'unit' => $price->unit,
-                'trend' => $price->source ?: '',
-            ]);
-
-        if ($prices->isNotEmpty()) {
-            return $prices->values();
-        }
-
-        $defaults = [
-            'gold' => ['label' => 'طلا ۱۸ عیار', 'value' => '—', 'unit' => 'تومان', 'trend' => ''],
-            'coin' => ['label' => 'سکه امامی', 'value' => '—', 'unit' => 'تومان', 'trend' => ''],
-            'silver' => ['label' => 'نقره', 'value' => '—', 'unit' => 'تومان', 'trend' => ''],
-            'usd' => ['label' => 'دلار', 'value' => '—', 'unit' => 'تومان', 'trend' => ''],
-        ];
-
-        return collect($defaults)->map(function (array $fallback, string $key) use ($settings) {
-            $item = (array) $settings->get("prices.{$key}", []);
-
-            return array_merge($fallback, array_filter($item, fn ($value) => filled($value)));
-        })->values();
     }
 
     private function sectionLimit(Collection $sections, string $key, int $default): int

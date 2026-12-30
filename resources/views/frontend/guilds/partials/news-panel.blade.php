@@ -16,7 +16,9 @@
                 <img src="{{ $featured->featured_image_url }}"
                      alt="{{ $featured->featuredMedia?->alt_text ?: $featured->title }}"
                      loading="lazy" decoding="async"
-                     @if($featured->featuredMedia?->srcset) srcset="{{ $featured->featuredMedia->srcset }}" sizes="(max-width: 768px) 100vw, 680px" @endif>
+                     @if($imageSet = \App\Support\PublicFileUrl::responsiveSrcset($featured->featuredMedia?->path ?: $featured->featured_image, $featured->featuredMedia?->width))
+                         srcset="{{ $imageSet }}" sizes="(max-width: 991.98px) 100vw, 550px"
+                     @endif>
             </a>
             <div class="guild-profile-news-feature__body">
                 <div class="guild-profile-news-meta">
@@ -37,7 +39,7 @@
                         <a class="latest-news-thumb-link" href="{{ $postUrl }}">
                             <img loading="lazy" decoding="async" src="{{ $post->featured_image_url }}"
                                  alt="{{ $post->featuredMedia?->alt_text ?: $post->title }}"
-                                 @if($post->featuredMedia?->srcset) srcset="{{ $post->featuredMedia->srcset }}" sizes="(max-width: 768px) 112px, 156px" @endif>
+                                 @if($imageSet = image_srcset($post->featuredMedia?->path ?: $post->featured_image)) srcset="{{ $imageSet }}" sizes="(max-width: 768px) 90px, 108px" @endif>
                             @if(filled($post->category_title))
                                 <span class="latest-news-category">{{ $post->category_title }}</span>
                             @endif

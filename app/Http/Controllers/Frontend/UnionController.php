@@ -24,7 +24,7 @@ class UnionController extends Controller
 
         $baseQuery = GuildUnion::query()
             ->active()
-            ->with(['category', 'unionType'])
+            ->with('unionType:id,title,slug')
             ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
                 ->where('title', 'like', "%{$search}%")
                 ->orWhere('name', 'like', "%{$search}%")
@@ -107,6 +107,14 @@ class UnionController extends Controller
             ->take(24)
             ->get();
 
+        // Avoid fetching each manual selection separately inside the accessor.
+        // A legacy selection may reference a post from a different union.
+        $unions->filter(fn (GuildUnion $union) => $union->news_enabled !== false && $union->news_mode === 'manual')
+            ->load(['selectedPublishedPosts' => fn ($query) => $query
+                ->whereColumn('posts.union_id', 'union_selected_posts.union_id')
+                ->with('featuredMedia')
+                ->limit(1)]);
+
         return response()->json([
             'items' => $unions->values()->map(function (GuildUnion $union, int $index) {
                 $latestNews = $union->latestPublishedNews;
@@ -154,23 +162,24 @@ class UnionController extends Controller
                 ->orderByDesc('published_at')
                 ->orderByDesc('id');
 
-        $unionNews = $newsQuery
-            ->with(['category', 'featuredMedia'])
-            ->paginate(7, ['posts.*'], 'news_page')
-            ->withPath(route('guilds.show', $union->slug));
+        $newsVisible = $union->news_enabled
+            && ($union->news_mode ?? 'auto') !== 'disabled'
+            && $union->isSectionEnabled('show_news', true);
+
+        $unionNews = $newsVisible
+            ? $newsQuery->with(['category:id,title', 'featuredMedia'])
+                ->paginate(7, ['posts.*'], 'news_page')
+                ->withPath(route('guilds.show', $union->slug))
+            : null;
 
         if ($request->ajax() || $request->expectsJson()) {
-            $newsVisible = $union->news_enabled
-                && ($union->news_mode ?? 'auto') !== 'disabled'
-                && $union->isSectionEnabled('show_news', true);
-
             return response()->json([
                 'html' => view('frontend.guilds.partials.news-panel', [
-                    'unionNews' => $newsVisible ? $unionNews : null,
+                    'unionNews' => $unionNews,
                 ])->render(),
-                'current_page' => $unionNews->currentPage(),
-                'last_page' => $newsVisible ? $unionNews->lastPage() : 1,
-                'total' => $newsVisible ? $unionNews->total() : 0,
+                'current_page' => $unionNews?->currentPage() ?? 1,
+                'last_page' => $unionNews?->lastPage() ?? 1,
+                'total' => $unionNews?->total() ?? 0,
                 'url' => $request->fullUrl(),
             ]);
         }
@@ -186,17 +195,22 @@ class UnionController extends Controller
             'minutes' => fn ($q) => $q->where('is_active', true)->orderByDesc('meeting_date'),
             'educations' => fn ($q) => $q->where('is_active', true)->orderBy('sort_order'),
             'prices' => fn ($q) => $q->where('is_active', true)->orderBy('sort_order'),
-            // The page's additional article section still needs only articles.
-            // News itself is fetched in its own seven-item paginator below.
-            'posts' => fn ($q) => $q
-                ->published()
-                ->where('type', 'article')
-                ->with(['category', 'featuredMedia'])
-                ->latest('published_at'),
-            'announcements' => fn ($q) => $q->published()->latest('published_at'),
-            'galleries' => fn ($q) => $q->published()->forUnion()->with(['images'])->latest('published_at'),
-            'videos' => fn ($q) => $q->published()->latest('published_at'),
         ]);
+
+        // This is a single profile. Bound the four previews in SQL before
+        // loading media, and avoid querying disabled sections altogether.
+        $union->setRelation('posts', $union->news_enabled && $union->isSectionEnabled('show_articles', true)
+            ? $union->posts()->published()->where('type', 'article')->with('featuredMedia')->latest('published_at')->take(6)->get()
+            : collect());
+        $union->setRelation('announcements', $union->announcements_enabled && $union->isSectionEnabled('show_announcements', true)
+            ? $union->announcements()->published()->latest('published_at')->take(8)->get()
+            : collect());
+        $union->setRelation('galleries', $union->gallery_enabled && $union->isSectionEnabled('show_gallery', true)
+            ? $union->galleries()->published()->forUnion()->with('images:id,gallery_id,image,sort_order')->latest('published_at')->take(6)->get()
+            : collect());
+        $union->setRelation('videos', $union->videos_enabled && $union->isSectionEnabled('show_videos', true)
+            ? $union->videos()->published()->latest('published_at')->take(6)->get()
+            : collect());
 
         $union->setRelation(
             'members',

@@ -12,13 +12,18 @@ use App\Models\Video;
 use App\Rules\SafeImageUpload;
 use App\Services\ContentApprovalService;
 use App\Services\SlugService;
+use App\Support\ContentUnionAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use RuntimeException;
+use Throwable;
 
 class VideoController extends Controller
 {
@@ -31,7 +36,7 @@ class VideoController extends Controller
         $videoType = (string) $request->query('video_type', '');
         $unionId = $request->query('union_id');
 
-        $videos = Video::query()
+        $videos = ContentUnionAccess::query(Video::class, request()->user())
             ->with(['union', 'creator'])
             ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
                 ->where('title', 'like', "%{$search}%")
@@ -77,13 +82,13 @@ class VideoController extends Controller
         $this->validateVideoSource($request, $validated);
         $status = $validated['status'];
 
-        $video = Video::create([
+        $video = DB::transaction(fn () => Video::create([
             ...$this->videoData($validated),
             'cover_image' => $this->storeFile($request, 'cover_image', 'videos/covers', 'public'),
             'video_file' => $validated['video_type'] === 'upload' ? $this->storeFile($request, 'video_file', 'videos/files', 'public') : null,
             'created_by' => $request->user()->id,
             'approved_by' => in_array($status, ['approved', 'published'], true) ? $request->user()->id : null,
-        ]);
+        ]));
 
         return redirect()->route('admin.videos.show', $video)->with('success', 'ویدیو با موفقیت ایجاد شد.');
     }
@@ -112,48 +117,73 @@ class VideoController extends Controller
     {
         $validated = $this->sanitizeRichTextFields($this->validatedData($request, $video), ['body', 'excerpt', 'short_description', 'description', 'content', 'footer_description', 'site_description']);
         $this->validateVideoSource($request, $validated, $video);
-        $data = $this->videoData($validated, $video);
+        DB::transaction(function () use ($request, $video, $validated): void {
+            $oldVideoFile = $video->video_file;
+            $data = $this->videoData($validated, $video);
 
-        if ($coverImage = $this->storeFile($request, 'cover_image', 'videos/covers', 'public')) {
-            $data['cover_image'] = $coverImage;
-        }
+            if ($coverImage = $this->storeFile($request, 'cover_image', 'videos/covers', 'public')) {
+                $data['cover_image'] = $coverImage;
+            }
 
-        if ($validated['video_type'] === 'upload') {
-            $data['aparat_url'] = null;
+            if ($validated['video_type'] === 'upload') {
+                $data['aparat_url'] = null;
 
-            if ($videoFile = $this->storeFile($request, 'video_file', 'videos/files', 'public')) {
-                if ($video->video_file) {
-                    Storage::disk('public')->delete($video->video_file);
+                if ($videoFile = $this->storeFile($request, 'video_file', 'videos/files', 'public')) {
+                    $data['video_file'] = $videoFile;
                 }
-
-                $data['video_file'] = $videoFile;
-            }
-        } else {
-            if ($video->video_file) {
-                Storage::disk('public')->delete($video->video_file);
+            } else {
+                $data['video_file'] = null;
             }
 
-            $data['video_file'] = null;
-        }
+            if (in_array($validated['status'], ['approved', 'published'], true) && ! $video->approved_by) {
+                $data['approved_by'] = $request->user()->id;
+            }
 
-        if (in_array($validated['status'], ['approved', 'published'], true) && ! $video->approved_by) {
-            $data['approved_by'] = $request->user()->id;
-        }
+            if (! $video->update($data)) {
+                throw new RuntimeException('ذخیره تغییرات ویدیو انجام نشد.');
+            }
 
-        $video->update($data);
+            if ($oldVideoFile && $oldVideoFile !== $video->video_file) {
+                $this->deleteVideoFileAfterCommit($oldVideoFile);
+            }
+        });
 
         return redirect()->route('admin.videos.show', $video)->with('success', 'ویدیو با موفقیت ویرایش شد.');
     }
 
     public function destroy(Video $video): RedirectResponse
     {
-        if ($video->video_file) {
-            Storage::disk('public')->delete($video->video_file);
-        }
+        DB::transaction(function () use ($video): void {
+            $oldVideoFile = $video->video_file;
 
-        $video->delete();
+            if (! $video->delete()) {
+                throw new RuntimeException('حذف ویدیو انجام نشد.');
+            }
+
+            if ($oldVideoFile) {
+                $this->deleteVideoFileAfterCommit($oldVideoFile);
+            }
+        });
 
         return redirect()->route('admin.videos.index')->with('success', 'ویدیو با موفقیت حذف شد.');
+    }
+
+    private function deleteVideoFileAfterCommit(string $path): void
+    {
+        DB::afterCommit(function () use ($path): void {
+            try {
+                if (Video::query()->where('video_file', $path)->exists()) {
+                    return;
+                }
+
+                if (! Storage::disk('public')->delete($path)) {
+                    Log::warning('Unused video file could not be removed after commit.', ['path' => $path]);
+                }
+            } catch (Throwable $exception) {
+                // A cleanup failure must not turn a committed save into an apparent failure.
+                report($exception);
+            }
+        });
     }
 
     private function validatedData(Request $request, ?Video $video = null): array
@@ -235,9 +265,21 @@ class VideoController extends Controller
 
     private function storeFile(Request $request, string $field, string $directory, string $disk): ?string
     {
-        return $field === 'cover_image'
-            ? $this->uploadedOrSelectedImage($request, $field, $directory, $disk)
-            : ($request->hasFile($field) ? $request->file($field)->store($directory, $disk) : null);
+        if ($field === 'cover_image') {
+            return $this->uploadedOrSelectedImage($request, $field, $directory, $disk);
+        }
+
+        if (! $request->hasFile($field)) {
+            return null;
+        }
+
+        $path = $request->file($field)->store($directory, $disk);
+
+        if (! is_string($path) || $path === '') {
+            throw new RuntimeException('ذخیره فایل ویدیو انجام نشد.');
+        }
+
+        return $path;
     }
 
     private function uniqueSlug(string $value, ?Video $video = null): string
@@ -260,6 +302,6 @@ class VideoController extends Controller
 
     private function unions()
     {
-        return GuildUnion::query()->orderBy('title')->orderBy('name')->get();
+        return ContentUnionAccess::unions(request()->user())->orderBy('title')->orderBy('name')->get();
     }
 }

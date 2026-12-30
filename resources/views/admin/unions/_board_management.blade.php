@@ -3,7 +3,7 @@
     $canViewBoard = $boardUser?->hasPermission('union_members.view') ?? false;
     $canAddBoard = $boardUser?->hasPermission('union_members.create') ?? false;
     $canEditBoard = $boardUser?->hasPermission('union_members.edit') ?? false;
-    $canDeleteBoard = $boardUser?->hasPermission('union_members.delete') ?? false;
+    $canDeleteBoard = $boardUser?->hasRole('super-admin') && $boardUser->hasPermission('union_members.delete');
 @endphp
 
 @if($canViewBoard || $canAddBoard || $canEditBoard)
@@ -36,6 +36,7 @@
                     <form class="row g-3 mt-2" action="{{ route('admin.union_members.update', $member) }}" method="post" enctype="multipart/form-data">
                         @csrf
                         @method('PUT')
+                        <input type="hidden" name="revision_baseline" value="{{ app(\App\Services\UnionChangeService::class)->fingerprint($member) }}">
                         <input type="hidden" name="union_id" value="{{ $union->id }}">
                         <input type="hidden" name="board_editor" value="1">
                         <div class="col-md-4">
@@ -81,7 +82,7 @@
                                 <label class="small d-block mt-2"><input type="checkbox" name="remove_image" value="1"> حذف عکس فعلی</label>
                             @endif
                         </div>
-                        <div class="col-12"><button class="admin-primary-btn" type="submit">ذخیره تغییرات عضو</button></div>
+                        <div class="col-12"><button class="admin-primary-btn" type="submit">{{ $boardUser->hasRole('super-admin') ? 'ذخیره تغییرات عضو' : 'ثبت پیشنهاد برای تأیید مدیرکل' }}</button></div>
                     </form>
                     @if($canDeleteBoard)
                         <form action="{{ route('admin.union_members.destroy', $member) }}" method="post" class="mt-2" onsubmit="return confirm('آیا از حذف این عضو اطمینان دارید؟');">
@@ -140,7 +141,7 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-12"><button class="admin-primary-btn" type="submit">ثبت عضو هیئت‌مدیره</button></div>
+                <div class="col-12"><button class="admin-primary-btn" type="submit">{{ $boardUser->hasRole('super-admin') ? 'ثبت عضو هیئت‌مدیره' : 'ثبت عضو پیشنهادی برای تأیید مدیرکل' }}</button></div>
             </form>
         </details>
     @endif

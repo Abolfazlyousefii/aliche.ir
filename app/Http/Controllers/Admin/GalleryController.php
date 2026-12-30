@@ -14,8 +14,10 @@ use App\Rules\SafeImageUpload;
 use App\Services\ContentApprovalService;
 use App\Services\MediaLibraryService;
 use App\Services\SlugService;
+use App\Support\ContentUnionAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -30,7 +32,7 @@ class GalleryController extends Controller
         $status = (string) $request->query('status', '');
         $unionId = $request->query('union_id');
 
-        $galleries = Gallery::query()
+        $galleries = ContentUnionAccess::query(Gallery::class, request()->user())
             ->with(['union', 'creator'])
             ->withCount('images')
             ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
@@ -74,17 +76,21 @@ class GalleryController extends Controller
         $validated = $this->sanitizeRichTextFields($this->validatedData($request), ['body', 'excerpt', 'short_description', 'description', 'content', 'footer_description', 'site_description']);
         $status = $validated['status'];
 
-        $gallery = Gallery::create([
-            ...$this->galleryData($validated),
-            'cover_image' => $this->storeImage($request, 'cover_image', 'galleries/covers'),
-            'created_by' => $request->user()->id,
-            'approved_by' => in_array($status, ['approved', 'published'], true) ? $request->user()->id : null,
-        ]);
+        $gallery = DB::transaction(function () use ($request, $validated, $status): Gallery {
+            $gallery = Gallery::create([
+                ...$this->galleryData($validated),
+                'cover_image' => $this->storeImage($request, 'cover_image', 'galleries/covers'),
+                'created_by' => $request->user()->id,
+                'approved_by' => in_array($status, ['approved', 'published'], true) ? $request->user()->id : null,
+            ]);
 
-        $this->storeGalleryImages($request, $gallery);
-        $this->attachMediaImages($request, $gallery);
-        $this->syncGalleryOrder($request, $gallery);
-        $this->ensureCoverImage($gallery);
+            $this->storeGalleryImages($request, $gallery);
+            $this->attachMediaImages($request, $gallery);
+            $this->syncGalleryOrder($request, $gallery);
+            $this->ensureCoverImage($gallery);
+
+            return $gallery;
+        });
 
         return redirect()->route('admin.galleries.show', $gallery)->with('success', 'گالری تصاویر با موفقیت ایجاد شد.');
     }
@@ -114,22 +120,24 @@ class GalleryController extends Controller
     public function update(Request $request, Gallery $gallery): RedirectResponse
     {
         $validated = $this->sanitizeRichTextFields($this->validatedData($request, $gallery), ['body', 'excerpt', 'short_description', 'description', 'content', 'footer_description', 'site_description']);
-        $data = $this->galleryData($validated, $gallery);
+        DB::transaction(function () use ($request, $gallery, $validated): void {
+            $data = $this->galleryData($validated, $gallery);
 
-        if ($coverImage = $this->storeImage($request, 'cover_image', 'galleries/covers')) {
-            $data['cover_image'] = $coverImage;
-        }
+            if ($coverImage = $this->storeImage($request, 'cover_image', 'galleries/covers')) {
+                $data['cover_image'] = $coverImage;
+            }
 
-        if (in_array($validated['status'], ['approved', 'published'], true) && ! $gallery->approved_by) {
-            $data['approved_by'] = $request->user()->id;
-        }
+            if (in_array($validated['status'], ['approved', 'published'], true) && ! $gallery->approved_by) {
+                $data['approved_by'] = $request->user()->id;
+            }
 
-        $gallery->update($data);
-        $this->syncExistingImages($request, $gallery);
-        $this->storeGalleryImages($request, $gallery);
-        $this->attachMediaImages($request, $gallery);
-        $this->syncGalleryOrder($request, $gallery);
-        $this->ensureCoverImage($gallery->refresh());
+            $gallery->update($data);
+            $this->syncExistingImages($request, $gallery);
+            $this->storeGalleryImages($request, $gallery);
+            $this->attachMediaImages($request, $gallery);
+            $this->syncGalleryOrder($request, $gallery);
+            $this->ensureCoverImage($gallery->refresh());
+        });
 
         return redirect()->route('admin.galleries.show', $gallery)->with('success', 'گالری تصاویر با موفقیت ویرایش شد.');
     }
@@ -149,7 +157,7 @@ class GalleryController extends Controller
         ]);
 
         foreach ($validated['items'] as $index => $id) {
-            Gallery::query()->whereKey($id)->update(['sort_order' => ($index + 1) * 10]);
+            ContentUnionAccess::query(Gallery::class, request()->user())->whereKey($id)->update(['sort_order' => ($index + 1) * 10]);
         }
 
         return back()->with('success', 'ترتیب گالری‌ها ذخیره شد.');
@@ -387,6 +395,6 @@ class GalleryController extends Controller
 
     private function unions()
     {
-        return GuildUnion::query()->orderBy('title')->orderBy('name')->get();
+        return ContentUnionAccess::unions(request()->user())->orderBy('title')->orderBy('name')->get();
     }
 }

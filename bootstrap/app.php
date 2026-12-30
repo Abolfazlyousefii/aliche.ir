@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\CheckPermission;
 use App\Http\Middleware\ConvertJalaliDates;
+use App\Http\Middleware\EnsureAdminContentAccess;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -43,6 +44,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             ConvertJalaliDates::class,
+            EnsureAdminContentAccess::class,
         ]);
 
         /*

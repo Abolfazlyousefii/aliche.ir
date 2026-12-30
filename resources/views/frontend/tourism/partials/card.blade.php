@@ -10,7 +10,8 @@
 @endphp
 <article class="tourism-directory-card">
   <a class="tourism-directory-media" href="{{ route('tourism.show', $place->slug) }}">
-    <img src="{{ $imageUrl }}" alt="{{ $place->title }}" loading="lazy" decoding="async">
+    <img src="{{ $imageUrl }}" alt="{{ $place->title }}" loading="lazy" decoding="async"
+         @if($imageSet = \App\Support\PublicFileUrl::responsiveSrcset($imageUrl)) srcset="{{ $imageSet }}" sizes="(max-width: 767.98px) 100vw, (max-width: 991.98px) 48vw, 370px" @endif>
     <span class="tourism-directory-badge">{{ $typeLabel }}</span>
   </a>
   <div class="tourism-directory-body">

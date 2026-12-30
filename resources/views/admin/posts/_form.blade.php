@@ -1,5 +1,6 @@
 @php
-    $selectedStatus = old('status', $post?->status ?? 'draft');
+    $publicationLocked = \App\Support\ContentUnionAccess::unionId(auth()->user()) !== null && ! auth()->user()->hasPermission('posts.publish');
+    $selectedStatus = old('status', in_array($post?->status, $statuses, true) ? $post->status : 'draft');
     // Display the saved date for every status, including a deliberate backdate.
     $defaultPublicationDate = $post?->published_at;
     $selectedType = old('type', $post?->type ?? 'news');
@@ -51,7 +52,9 @@
         <div class="col-md-4">
             <label class="form-label" for="union_id">اتحادیه مرتبط</label>
             <select class="form-control js-union-select" id="union_id" name="union_id" data-placeholder="خبر عمومی / بدون اتحادیه" data-union-options-url="{{ route('admin.posts.union_options') }}">
-                <option value="">خبر عمومی / بدون اتحادیه</option>
+                @if(\App\Support\ContentUnionAccess::unionId(auth()->user()) === null)
+                    <option value="">خبر عمومی / بدون اتحادیه</option>
+                @endif
                 @foreach ($unions as $union)
                     <option value="{{ $union->id }}" @selected((string) old('union_id', $post?->union_id) === (string) $union->id)>{{ $union->display_title }}{{ $union->is_active ? '' : ' — غیرفعال' }}</option>
                 @endforeach
@@ -78,20 +81,20 @@
                     <option value="{{ $status }}" @selected($selectedStatus === $status)>{{ $statusLabels[$status] ?? $status }}</option>
                 @endforeach
             </select>
-            <small class="text-muted">کاربران محتواگذار فقط می‌توانند draft یا pending انتخاب کنند.</small>
+            <small class="text-muted">«پیش‌نویس» برای ادامه کار و «در انتظار تأیید» برای ارسال به مدیر است. انتشار توسط مدیر انجام می‌شود.</small>
         </div>
         <div class="col-md-3">
             <label class="form-label" for="published_at">تاریخ انتشار (شمسی)</label>
-            <input class="form-control" id="published_at" name="published_at" type="text" data-jalali-datepicker value="{{ jalali_input_datetime(old('published_at', $defaultPublicationDate)) }}">
+            <input class="form-control" id="published_at" name="published_at" type="text" data-jalali-datepicker value="{{ jalali_input_datetime(old('published_at', $defaultPublicationDate)) }}" @disabled($publicationLocked)>
             <small class="text-muted d-block mt-1">تاریخ انتخابی شما، حتی در گذشته، هنگام انتشار حفظ می‌شود. برای خبر جدید بدون تاریخ، زمان انتشار ثبت می‌شود؛ برای زمان‌بندی، تاریخ آینده را انتخاب کنید.</small>
         </div>
         <div class="col-md-3">
             <label class="form-label" for="sort_order">ترتیب نمایش</label>
-            <input class="form-control" id="sort_order" name="sort_order" type="number" min="0" value="{{ old('sort_order', $post?->sort_order ?? 0) }}">
+            <input class="form-control" id="sort_order" name="sort_order" type="number" min="0" value="{{ old('sort_order', $post?->sort_order ?? 0) }}" @disabled($publicationLocked)>
         </div>
         <div class="col-md-4">
             <label class="form-label" for="homepage_position">جایگاه نمایش در صفحه اصلی</label>
-            <select class="form-control" id="homepage_position" name="homepage_position">
+            <select class="form-control" id="homepage_position" name="homepage_position" @disabled($publicationLocked)>
                 @foreach ($homepagePositionLabels as $value => $label)
                     <option value="{{ $value }}" @selected($selectedHomepagePosition === $value)>{{ $label }}</option>
                 @endforeach
@@ -102,7 +105,7 @@
             <div class="border rounded-3 p-3 h-100 bg-light">
                 <input type="hidden" name="is_important" value="0">
                 <div class="form-check form-switch m-0">
-                    <input class="form-check-input" id="is_important" name="is_important" type="checkbox" value="1" @checked($isImportantNews)>
+                    <input class="form-check-input" id="is_important" name="is_important" type="checkbox" value="1" @checked($isImportantNews) @disabled($publicationLocked)>
                     <label class="form-check-label fw-bold" for="is_important">نمایش در بخش «اخبار مهم هفته» صفحه اصلی</label>
                 </div>
                 <small class="text-muted d-block mt-2">
@@ -152,8 +155,9 @@
                 <input class="form-control mb-2" name="gallery_captions[]" placeholder="کپشن تصویر ۱ (اختیاری)">
             </div>
             <button class="admin-secondary-btn mt-2" type="button" data-media-select-target="gallery_media_ids" data-media-select-multiple="true">انتخاب تصاویر از کتابخانه با پیش‌نمایش</button>
+            <input type="hidden" name="gallery_media_selection_present" value="1">
             <select class="form-control mt-2" name="gallery_media_ids[]" id="gallery_media_ids" multiple size="6">
-                @php($selectedGalleryMedia = collect(old('gallery_media_ids', $post?->mediaGallery?->pluck('id')->all() ?? []))->map(fn($id) => (string) $id)->all())
+                @php($selectedGalleryMedia = collect(session()->hasOldInput('gallery_media_selection_present') ? old('gallery_media_ids', []) : old('gallery_media_ids', $post?->mediaGallery?->pluck('id')->all() ?? []))->map(fn($id) => (string) $id)->all())
                 @foreach ($mediaItems as $media)
                     <option value="{{ $media->id }}" data-url="{{ $media->url }}" @selected(in_array((string) $media->id, $selectedGalleryMedia, true))>{{ $media->title ?: $media->original_name }}</option>
                 @endforeach

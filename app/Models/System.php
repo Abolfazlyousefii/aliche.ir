@@ -111,7 +111,7 @@ class System extends Model
     {
         $link = trim((string) $value);
 
-        if ($link === '' || $link === '#') {
+        if ($link === '' || $link === '#' || preg_match('/[\x00-\x20\x7f]/', $link) || str_contains($link, '\\')) {
             return null;
         }
 

@@ -3,6 +3,7 @@
 @section('title', 'مدیریت اتحادیه‌ها')
 
 @section('content')
+@include('admin.union_changes.notice')
 <div class="admin-page-toolbar">
     <div><p class="admin-eyebrow">مدیریت اتحادیه‌ها</p><h2>اتحادیه‌های صنفی</h2></div>
     @if(request()->user()->hasPermission('unions.create'))

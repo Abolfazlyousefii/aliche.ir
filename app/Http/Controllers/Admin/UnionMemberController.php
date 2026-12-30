@@ -60,6 +60,11 @@ class UnionMemberController extends Controller
 
     public function store(StoreUnionMemberRequest $request): RedirectResponse
     {
+        if (! $request->user()->hasRole('super-admin')) {
+            $union = GuildUnion::findOrFail($request->validated('union_id'));
+            $proposal = app(\App\Services\UnionChangeService::class)->submit($request, $union, null);
+            return redirect()->route('admin.union_changes.show', $proposal)->with('success', 'عضو پیشنهادی ثبت شد و منتظر تأیید مدیرکل است.');
+        }
         $data = $this->memberData($request->validated());
         $data['image'] = $this->uploadedOrSelectedImage($request, 'image', 'union-members/images');
         $data['attachments'] = $this->storeAttachments($request);
@@ -98,7 +103,13 @@ class UnionMemberController extends Controller
     public function update(UpdateUnionMemberRequest $request, UnionMember $unionMember): RedirectResponse
     {
         $this->authorizeVisible($request, $unionMember);
-        $data = $this->memberData($request->validated());
+        if (! $request->user()->hasRole('super-admin')) {
+            $proposal = app(\App\Services\UnionChangeService::class)->submit($request, $unionMember->union, $unionMember);
+            return redirect()->route('admin.union_changes.show', $proposal)->with('success', 'تغییرات پیشنهادی عضو ثبت شد و منتظر تأیید مدیرکل است.');
+        }
+        // The inline board form omits private contact/membership fields.
+        // Preserve omitted values; explicit empty input can still clear a field.
+        $data = array_intersect_key($this->memberData($request->validated()), $request->validated());
 
         if ($image = $this->uploadedOrSelectedImage($request, 'image', 'union-members/images')) {
             $data['image'] = $image;
@@ -121,6 +132,7 @@ class UnionMemberController extends Controller
     public function destroy(Request $request, UnionMember $unionMember): RedirectResponse
     {
         $this->authorizeVisible($request, $unionMember);
+        abort_unless($request->user()->hasRole('super-admin'), 403);
 
         foreach ($unionMember->attachments ?? [] as $attachment) {
             Storage::disk('public')->delete($attachment['path'] ?? '');
@@ -199,7 +211,7 @@ class UnionMemberController extends Controller
 
     private function mediaItems()
     {
-        return Media::query()->images()->latest()->take(200)->get();
+        return \App\Support\ReporterMediaAccess::query(request()->user())->images()->latest()->take(200)->get();
     }
 
     private function availableUnions(Request $request)

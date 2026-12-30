@@ -3,6 +3,9 @@
 @section('title', 'محتواهای در انتظار انتشار')
 
 @section('content')
+    @if(auth()->user()->hasRole('super-admin'))
+        <div class="alert alert-info"><a href="{{ route('admin.union_changes.index') }}">بررسی درخواست‌های تغییر مشخصات و اعضای اتحادیه‌ها ({{ fa_number(\App\Models\UnionChangeRequest::where('status','pending')->count()) }} درخواست در انتظار)</a></div>
+    @endif
     <div class="admin-page-toolbar">
         <div>
             <p class="admin-eyebrow">گردش‌کار انتشار</p>
@@ -66,6 +69,10 @@
                                             @endif
                                             <strong>{{ $item['title'] }}</strong>
                                         </div>
+                                        @if($item['type'] === 'posts')
+                                            <small class="d-block text-muted mt-1">{{ $item['model']->union?->display_title ?: 'خبر عمومی' }} · {{ $item['model']->author?->name ?: 'نویسنده نامشخص' }}</small>
+                                            @if($item['model']->revision_of_id)<span class="badge text-bg-info">اصلاحیه خبر منتشرشده</span>@endif
+                                        @endif
                                     </td>
                                     <td><span class="badge text-bg-secondary">{{ $item['label'] }}</span></td>
                                     <td class="text-muted" style="max-width: 360px;">{{ $item['summary'] }}</td>

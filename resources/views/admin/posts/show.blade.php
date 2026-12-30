@@ -3,6 +3,9 @@
 @section('title', 'جزئیات خبر')
 
 @section('content')
+@if($post->revision_of_id)
+    <div class="alert alert-info">این محتوا اصلاحیه خبر شماره {{ fa_number($post->revision_of_id) }} است. انتشار آن، محتوای خبر اصلی را با حفظ نشانی آن به‌روزرسانی می‌کند. @if($post->revisionOf)<a href="{{ route('admin.posts.show', $post->revisionOf) }}">مشاهده نسخه اصلی</a>@endif</div>
+@endif
 @php
     $cleanExcerpt = trim(strip_tags(html_entity_decode((string) $post->excerpt, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
     $decodedBody = html_entity_decode((string) $post->body, ENT_QUOTES | ENT_HTML5, 'UTF-8');

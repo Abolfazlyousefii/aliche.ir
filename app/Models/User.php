@@ -27,6 +27,7 @@ class User extends Authenticatable
         'email_verified_at',
         'password',
         'mobile',
+        'username',
         'is_active',
         'union_id',
     ];
@@ -121,6 +122,16 @@ class User extends Authenticatable
             return true;
         }
 
+        if ($this->hasRole('union-reporter') && ! in_array($permissionName, [
+            'dashboard.view', 'posts.view', 'posts.create', 'posts.edit', 'media.view', 'media.upload',
+        ], true)) {
+            return false;
+        }
+
+        if ($this->hasRole('union-portal') && ! in_array($permissionName, \App\Support\ContentUnionAccess::PORTAL_PERMISSIONS, true)) {
+            return false;
+        }
+
         return $this->roles()
             ->whereHas('permissions', fn ($query) => $query->where('name', $permissionName))
             ->exists();
@@ -145,9 +156,7 @@ class User extends Authenticatable
             return true;
         }
 
-        return $this->roles()
-            ->whereHas('permissions', fn ($query) => $query->whereIn('name', $permissionNames))
-            ->exists();
+        return collect($permissionNames)->contains(fn ($name) => $this->hasPermission($name));
     }
 
     /**

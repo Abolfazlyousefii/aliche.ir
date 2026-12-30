@@ -48,7 +48,7 @@ class AdminDashboardController extends Controller
             $canReview ? ['title' => 'در انتظار بررسی', 'count' => $pendingApprovals->count(), 'icon' => 'check', 'tone' => 'warning', 'route' => 'admin.pending_approvals.index', 'hint' => 'محتوای نیازمند تصمیم'] : null,
             $canComplaints ? ['title' => 'شکایت‌های باز', 'count' => $openComplaintsCount, 'icon' => 'complaint', 'tone' => 'danger', 'route' => 'admin.complaints.index', 'hint' => 'پرونده‌های نیازمند پیگیری'] : null,
             $canContact ? ['title' => 'پیام‌های تماس جدید', 'count' => $unreadContactMessagesCount, 'icon' => 'phone', 'tone' => 'info', 'route' => 'admin.contact_messages.index', 'hint' => 'پیام‌های خوانده‌نشده'] : null,
-            $canUnions ? ['title' => 'اتحادیه‌های فعال', 'count' => GuildUnion::query()->where('is_active', true)->count(), 'icon' => 'building', 'tone' => 'primary', 'route' => 'admin.unions.index', 'hint' => 'مدیریت پروفایل اتحادیه‌ها'] : null,
+            $canUnions ? ['title' => 'اتحادیه‌های فعال', 'count' => \App\Support\ContentUnionAccess::unions($user)->where('is_active', true)->count(), 'icon' => 'building', 'tone' => 'primary', 'route' => 'admin.unions.index', 'hint' => 'مدیریت پروفایل اتحادیه‌ها'] : null,
             $canMembers ? ['title' => 'اعضای فعال', 'count' => UnionMember::query()->visibleTo($user)->where('is_active', true)->count(), 'icon' => 'users', 'tone' => 'success', 'route' => 'admin.union_members.index', 'hint' => 'فهرست اعضای ثبت‌شده'] : null,
             $canSms ? ['title' => 'گیرندگان پیامک موفق', 'count' => (clone $smsQuery)->where('status', 'sent')->sum('recipient_count'), 'icon' => 'sms', 'tone' => 'purple', 'route' => 'admin.sms.index', 'hint' => 'بر پایه گزارش ارسال'] : null,
         ]));
@@ -73,7 +73,7 @@ class AdminDashboardController extends Controller
             'shortcuts' => $shortcuts,
             'pendingApprovals' => $pendingApprovals->take(6)->values(),
             'canReview' => $canReview,
-            'privateAnnouncements' => Announcement::query()
+            'privateAnnouncements' => ($user->hasRole('union-reporter') || $user->hasRole('union-portal')) && ! $user->hasRole('super-admin') ? collect() : Announcement::query()
                 ->privateVisibleTo($user)
                 ->with('union')
                 ->orderBy('sort_order')

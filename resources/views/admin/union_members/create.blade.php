@@ -3,6 +3,7 @@
 @section('title', 'ایجاد عضو اتحادیه')
 
 @section('content')
+@include('admin.union_changes.notice')
 <div class="admin-page-toolbar">
     <div><p class="admin-eyebrow">اعضای اتحادیه‌ها</p><h2>ایجاد عضو جدید</h2></div>
     <a class="admin-secondary-btn" href="{{ route('admin.union_members.index') }}">بازگشت به اعضا</a>

@@ -3,6 +3,12 @@
 @section('title', 'پیشخوان مدیریت')
 
 @section('content')
+@if(auth()->user()->hasRole('union-portal'))
+    <div class="alert alert-info">نمایندهٔ {{ auth()->user()->union?->display_title }} هستید. فقط اخبار، مشخصات و اعضای همین اتحادیه در دسترس شماست. تغییرات پس از تأیید مدیر در سایت نمایش داده می‌شود. برای خبر، وضعیت «در انتظار تأیید» را انتخاب کنید. <a href="{{ route('admin.union_changes.index') }}">پیگیری درخواست‌های مشخصات و اعضا</a></div>
+@endif
+@if(auth()->user()->hasRole('union-reporter'))
+    <div class="alert alert-info">حساب خبرنگار اتحادیه {{ auth()->user()->union?->display_title ?: '— ابتدا اتحادیه را از مدیر پیگیری کنید' }}. خبر را ثبت و با وضعیت «در انتظار تأیید» برای مدیر ارسال کنید. <a href="{{ route('admin.posts.index') }}">پیگیری خبرها و نتیجه بررسی</a></div>
+@endif
 <div class="admin-dashboard-v2">
     <section class="admin-dashboard-intro" aria-labelledby="admin-dashboard-title">
         <div class="admin-dashboard-intro__copy">

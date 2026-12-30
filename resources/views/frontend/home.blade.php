@@ -75,6 +75,7 @@
         'kicker' => $post->category?->title ?? 'خبر',
         'url' => route('posts.show', $post->slug),
         'image' => $post->featured_image_url,
+        'srcset' => \App\Support\PublicFileUrl::responsiveSrcset($post->featuredMedia?->path ?: $post->featured_image, $post->featuredMedia?->width),
     ])->values();
     if ($heroItems->isEmpty()) {
         $heroItems = ($importantAnnouncements ?? collect())->take(5)->map(fn ($announcement) => [
@@ -82,6 +83,7 @@
             'kicker' => $announcement->category?->title ?? 'اطلاعیه',
             'url' => route('announcements.show', $announcement->slug),
             'image' => $assetImage($announcement->featured_image),
+            'srcset' => \App\Support\PublicFileUrl::responsiveSrcset($announcement->featured_image),
         ])->values();
     }
     $heroItems = $heroItems->isNotEmpty() ? $heroItems : $heroFallbacks;
@@ -91,6 +93,7 @@
         'title' => $post->title,
         'url' => route('posts.show', $post->slug),
         'image' => $post->featured_image_url,
+        'srcset' => \App\Support\PublicFileUrl::responsiveSrcset($post->featuredMedia?->path ?: $post->featured_image, $post->featuredMedia?->width),
     ])->values();
     if ($sideItems->isEmpty()) {
         $sideItems = collect([
@@ -641,7 +644,9 @@
 @foreach($heroItems as $item)
 <article class="news-card news-card-main swiper-slide">
 <a href="{{ $item['url'] }}">
-<img alt="{{ $item['title'] }}" src="{{ $item['image'] }}" loading="{{ $loop->first ? 'eager' : 'lazy' }}" decoding="async" @if($loop->first) fetchpriority="high" @endif/>
+<img alt="{{ $item['title'] }}" src="{{ $item['image'] }}"
+     @if(!empty($item['srcset'])) srcset="{{ $item['srcset'] }}" sizes="(max-width: 991.98px) calc(100vw - 24px), 604px" @endif
+     loading="{{ $loop->first ? 'eager' : 'lazy' }}" decoding="async" @if($loop->first) fetchpriority="high" @endif/>
 <div class="news-overlay"></div>
 <div class="news-content">
 <span class="news-kicker">{{ $item['kicker'] }}</span>
@@ -661,7 +666,9 @@
 @foreach($sideItems as $item)
 <article class="news-card side-card">
 <a href="{{ $item['url'] }}">
-<img alt="{{ $item['title'] }}" src="{{ $item['image'] }}" loading="lazy" decoding="async"/>
+<img alt="{{ $item['title'] }}" src="{{ $item['image'] }}"
+     @if(!empty($item['srcset'])) srcset="{{ $item['srcset'] }}" sizes="(max-width: 991.98px) 48vw, 230px" @endif
+     loading="lazy" decoding="async"/>
 <div class="news-overlay"></div>
 <div class="news-content"><h2>{{ $item['title'] }}</h2></div>
 </a>
@@ -778,6 +785,9 @@
 <a class="home-union-news__feature" href="{{ $featuredUnionNewsUrl }}">
 <img
     src="{{ $featuredUnionNewsImage }}"
+    @if($imageSet = \App\Support\PublicFileUrl::responsiveSrcset($featuredUnionNews->featuredMedia?->path ?: $featuredUnionNews->featured_image, $featuredUnionNews->featuredMedia?->width))
+        srcset="{{ $imageSet }}" sizes="(max-width: 991.98px) 100vw, 560px"
+    @endif
     alt="{{ $featuredUnionNews->title }}"
     loading="lazy"
     decoding="async"
@@ -830,7 +840,8 @@
 <a href="{{ route('guilds.show', $union->slug) }}">
 <span class="home-union-directory__logo" aria-hidden="true">
 @if($union->logo)
-<img src="{{ $union->logo_url }}" alt="" loading="lazy" decoding="async">
+<img src="{{ $union->logo_url }}" alt="" loading="lazy" decoding="async"
+     @if($imageSet = image_srcset($union->logo)) srcset="{{ $imageSet }}" sizes="32px" @endif>
 @else
 {{ $homeUnionInitial }}
 @endif
@@ -866,7 +877,7 @@
 @forelse($systemItems as $item)
 <a class="commission-item system-home-card {{ filled($item['image'] ?? null) ? 'has-image' : '' }}" href="{{ $item['url'] }}" target="{{ $item['target'] ?? '_self' }}" @if(($item['target'] ?? '_self') === '_blank') rel="noopener noreferrer" @endif>
 @if(filled($item['image'] ?? null))
-<span class="system-card-icon system-card-image" aria-hidden="true"><img src="{{ $item['image'] }}" alt="" loading="lazy" decoding="async"></span>
+<span class="system-card-icon system-card-image" aria-hidden="true"><img src="{{ $item['image'] }}" alt="" loading="lazy" decoding="async" @if($imageSet = image_srcset($item['image'])) srcset="{{ $imageSet }}" sizes="48px" @endif></span>
 @else
 <span class="system-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3M7 9h10M7 13h6"/></svg></span>
 @endif
@@ -949,12 +960,14 @@
 @foreach($panelData['items'] as $place)
 @php
     $placeDesc = plain_text($place->home_description, 120) ?: 'توضیحی برای این جاذبه ثبت نشده است.';
+    $placeImage = $place->directory_image_url;
 @endphp
 <div class="tourism-card">
 <a href="{{ route('tourism.show', $place->slug) }}">
-<div class="tourism-img-wrap {{ $place->directory_image_url ? 'has-image' : 'is-missing-image' }}">
-@if($place->directory_image_url)
-<img alt="{{ $place->title }}" src="{{ $place->directory_image_url }}" loading="lazy" decoding="async"/>
+<div class="tourism-img-wrap {{ $placeImage ? 'has-image' : 'is-missing-image' }}">
+@if($placeImage)
+<img alt="{{ $place->title }}" src="{{ $placeImage }}" loading="lazy" decoding="async"
+     @if($imageSet = \App\Support\PublicFileUrl::responsiveSrcset($placeImage)) srcset="{{ $imageSet }}" sizes="(max-width: 991.98px) 48vw, 280px" @endif/>
 @else
 <div class="tourism-image-placeholder" aria-label="تصویر این جاذبه ثبت نشده است">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19 9 13l3 3 3-4 5 7M7 8h.01"/><rect x="3" y="4" width="18" height="16" rx="2"/></svg>
@@ -1000,7 +1013,8 @@
       <div class="media-grid">
 @forelse(($latestVideos ?? collect())->take(5) as $video)
       <a href="{{ route('videos.show', $video->slug) }}" class="media-card {{ $loop->first ? 'media-card-lg' : '' }}">
-        <img alt="{{ $video->title }}" src="{{ $video->cover_image_url }}" loading="lazy" decoding="async"/>
+        <img alt="{{ $video->title }}" src="{{ $video->cover_image_url }}" loading="lazy" decoding="async"
+             @if($imageSet = \App\Support\PublicFileUrl::responsiveSrcset($video->cover_image)) srcset="{{ $imageSet }}" sizes="{{ $loop->first ? '(max-width: 991.98px) 100vw, 640px' : '(max-width: 991.98px) 48vw, 280px' }}" @endif/>
         <div class="media-card-overlay"></div>
         <span class="media-play-btn"></span>
         <div class="media-card-footer">
@@ -1019,7 +1033,8 @@
 <div class="media-grid">
 @forelse(($latestGalleries ?? collect())->take(8) as $gallery)
 <a href="{{ route('galleries.show', $gallery->slug) }}" class="media-card">
-<img alt="{{ $gallery->title }}" src="{{ $gallery->cover_image_url }}" loading="lazy" decoding="async"/>
+<img alt="{{ $gallery->title }}" src="{{ $gallery->cover_image_url }}" loading="lazy" decoding="async"
+     @if($imageSet = \App\Support\PublicFileUrl::responsiveSrcset($gallery->display_cover_path)) srcset="{{ $imageSet }}" sizes="(max-width: 991.98px) 48vw, 280px" @endif/>
 <div class="media-card-overlay"></div>
 <div class="media-card-footer">
 <h3>{{ $gallery->title }}</h3>
@@ -1055,7 +1070,9 @@
 <div class="chamber-member-card-glow"></div>
 <a href="{{ route('chamber-members.index') }}" aria-label="مشاهده معرفی {{ $member->full_name }}">
 <div class="chamber-member-photo-wrap">
-<img alt="{{ $member->full_name }}" src="{{ $member->photo_url }}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='{{ $defaultImage }}';"/>
+<img alt="{{ $member->full_name }}" src="{{ $member->photo_url }}" loading="lazy" decoding="async"
+     @if($imageSet = \App\Support\PublicFileUrl::responsiveSrcset($member->photo)) srcset="{{ $imageSet }}" sizes="(max-width: 767.98px) 48vw, 240px" @endif
+     onerror="this.onerror=null;this.removeAttribute('srcset');this.src='{{ $defaultImage }}';"/>
 <span class="chamber-member-number">{{ $loop->iteration }}</span>
 </div>
 <div class="chamber-member-body">

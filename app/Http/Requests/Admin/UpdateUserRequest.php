@@ -8,6 +8,8 @@ use Illuminate\Validation\Rule;
 
 class UpdateUserRequest extends FormRequest
 {
+    use ValidatesUnionReporterRole;
+
     public function authorize(): bool
     {
         return true;
@@ -16,6 +18,7 @@ class UpdateUserRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
+            'username' => strtolower(trim((string) $this->input('username'))) ?: null,
             'mobile' => PhoneNumber::normalize($this->input('mobile')),
         ]);
     }
@@ -28,13 +31,14 @@ class UpdateUserRequest extends FormRequest
         $userId = $this->route('user')?->id;
 
         return [
+            'username' => ['nullable', 'string', 'regex:/^[a-z][a-z0-9._-]{2,63}$/', Rule::unique('users', 'username')->ignore($userId)],
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:190', Rule::unique('users', 'email')->ignore($userId)],
-            'mobile' => ['required', 'string', 'max:30', Rule::unique('users', 'mobile')->ignore($userId)],
+            'mobile' => ['required_without:username', 'nullable', 'string', 'max:30', Rule::unique('users', 'mobile')->ignore($userId)],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
             'roles' => ['required', 'array', 'min:1'],
             'roles.*' => ['integer', 'exists:roles,id'],
-            'union_id' => ['nullable', 'integer', 'exists:unions,id'],
+            'union_id' => [Rule::requiredIf(fn () => $this->reporterRoleSelected()), 'nullable', 'integer', 'exists:unions,id'],
             'is_active' => ['required', 'boolean'],
         ];
     }

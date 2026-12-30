@@ -11,6 +11,7 @@ use App\Models\AnnouncementCategory;
 use App\Models\Media;
 use App\Models\GuildUnion;
 use App\Services\SlugService;
+use App\Support\ContentUnionAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -25,7 +26,7 @@ class AnnouncementController extends Controller
         $status = (string) $request->query('status', '');
         $unionId = $request->query('union_id');
 
-        $announcements = Announcement::query()
+        $announcements = ContentUnionAccess::query(Announcement::class, request()->user())
             ->with(['category', 'union', 'author'])
             ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
                 ->where('title', 'like', "%{$search}%")
@@ -218,7 +219,7 @@ class AnnouncementController extends Controller
 
     private function activeUnions()
     {
-        return GuildUnion::query()->where('is_active', true)->orderBy('title')->orderBy('name')->get();
+        return ContentUnionAccess::unions(request()->user())->where('is_active', true)->orderBy('title')->orderBy('name')->get();
     }
 
     /** @return array<int, string> */

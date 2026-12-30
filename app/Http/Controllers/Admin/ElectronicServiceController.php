@@ -118,7 +118,7 @@ class ElectronicServiceController extends Controller
             'link_type' => ['required', Rule::in(ElectronicService::LINK_TYPES)],
             'link' => ['nullable', 'required_unless:link_type,none', 'string', 'max:500'],
             'target' => ['required', Rule::in(ElectronicService::TARGETS)],
-            'category_id' => ['nullable', 'exists:categories,id'],
+            'category_id' => ['nullable', Rule::exists('categories', 'id')->where('type', 'service')],
             'status' => ['required', Rule::in(app(ContentApprovalService::class)->allowedStatusesFor($request->user(), ['electronic_services.approve', 'electronic_services.publish']))],
             'published_at' => ['nullable', 'date'],
             'rejected_reason' => ['nullable', 'required_if:status,rejected', 'string', 'max:1000'],
